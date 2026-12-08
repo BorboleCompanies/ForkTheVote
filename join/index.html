@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Join a vote · Fork the Vote</title>
+  <meta name="apple-itunes-app" content="app-id=6761288326">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Nunito', -apple-system, sans-serif; background: #f7f8fc; color: #1a1a2e;
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .card { background: #fff; border: 1px solid #e2e6f0; border-radius: 20px; padding: 36px 28px;
+            max-width: 420px; width: 100%; text-align: center; }
+    h1 { color: #0F264E; font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+    p { color: #6b7a99; font-size: 16px; font-weight: 600; line-height: 1.5; }
+    .code { font-size: 40px; font-weight: 800; letter-spacing: 6px; color: #1E3C6E;
+            background: #eef2fb; border-radius: 14px; padding: 14px 0; margin: 22px 0; }
+    .btn { display: block; background: #1E3C6E; color: #fff; text-decoration: none; font-weight: 800;
+           font-size: 18px; padding: 16px; border-radius: 14px; margin-top: 8px; }
+    .steps { text-align: left; margin-top: 24px; font-size: 15px; }
+    .steps li { margin: 6px 0 6px 20px; color: #444; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>You're invited to vote!</h1>
+    <p>Everyone picks. One place wins.</p>
+    <div class="code" id="code">······</div>
+    <a class="btn" href="https://apps.apple.com/app/id6761288326">Get Fork the Vote</a>
+    <ol class="steps">
+      <li>Install Fork the Vote (it's free to join).</li>
+      <li>Tap the invite link again, or open the app and tap <b>Join a Vote</b>.</li>
+      <li>Enter the code above.</li>
+    </ol>
+  </div>
+  <script>
+    var code = (new URLSearchParams(location.search).get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (code.length === 6) document.getElementById('code').textContent = code;
+    else document.getElementById('code').style.display = 'none';
+  </script>
+</body>
+</html>
