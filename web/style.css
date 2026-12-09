@@ -1,0 +1,54 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy: #1E3C6E; --ink: #0F264E; --text: #1a1a2e; --muted: #6b7a99;
+  --line: #e2e6f0; --soft: #eef2fb; --bg: #f7f8fc; --orange: #F28C28; --green: #2f9e5b; --red: #d64545;
+}
+body { font-family: 'Nunito', -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text);
+       min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+       padding: max(24px, env(safe-area-inset-top)) 16px 24px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 28px 22px;
+        max-width: 440px; width: 100%; text-align: center; }
+.logo { width: 96px; height: 96px; display: block; margin: 0 auto 12px; border-radius: 22px;
+        filter: drop-shadow(0 6px 18px rgba(0,0,0,0.16)); }
+.logo.small { width: 56px; height: 56px; border-radius: 13px; margin-bottom: 8px; }
+h1 { color: var(--ink); font-size: 25px; font-weight: 800; margin-bottom: 6px; line-height: 1.2; }
+h2 { color: var(--ink); font-size: 20px; font-weight: 800; margin: 4px 0 6px; }
+.label { color: var(--orange); font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.sub { color: var(--muted); font-size: 16px; font-weight: 600; line-height: 1.45; }
+.code { font-size: 34px; font-weight: 800; letter-spacing: 6px; color: var(--navy);
+        background: var(--soft); border-radius: 14px; padding: 10px 0; margin: 18px 0; }
+.stack { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; text-align: left; }
+input[type=text] { width: 100%; font: inherit; font-size: 17px; font-weight: 700; padding: 14px 14px;
+        border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--text); }
+input[type=text]:focus { outline: none; border-color: var(--navy); }
+.btn { display: block; width: 100%; background: var(--navy); color: #fff; text-decoration: none; text-align: center;
+       font: inherit; font-weight: 800; font-size: 18px; padding: 15px; border-radius: 14px; border: 0; cursor: pointer; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.secondary { background: var(--soft); color: var(--navy); }
+.btn.ghost { background: none; color: var(--muted); font-size: 15px; padding: 10px; }
+.or { color: var(--muted); font-size: 14px; font-weight: 700; margin: 14px 0 4px; }
+.list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 16px; text-align: left; }
+.item { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border: 1.5px solid var(--line);
+        border-radius: 14px; background: #fff; font-weight: 700; font-size: 17px; cursor: pointer; user-select: none; }
+.item .meta { color: var(--muted); font-size: 13px; font-weight: 700; margin-left: auto; white-space: nowrap; }
+.item.picked { border-color: var(--navy); background: var(--soft); }
+.item.vetoed { border-color: var(--red); background: #fdeeee; text-decoration: line-through; color: var(--red); }
+.item.done { cursor: default; }
+.badge { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+         background: var(--soft); color: var(--navy); font-weight: 800; font-size: 15px; }
+.item.picked .badge { background: var(--navy); color: #fff; }
+.people { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.chip { background: var(--soft); color: var(--navy); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 14px; }
+.chip.waiting { background: #fff4e8; color: #b35f00; }
+.chip.done::before { content: '✓ '; color: var(--green); }
+.winner { background: linear-gradient(160deg, #fff7ee, #fff); border: 2px solid var(--orange); border-radius: 18px;
+          padding: 20px 14px; margin-top: 16px; }
+.winner .name { font-size: 28px; font-weight: 800; color: var(--ink); margin-top: 4px; }
+.note { color: var(--muted); font-size: 14px; font-weight: 600; margin-top: 10px; line-height: 1.4; }
+.error { color: var(--red); font-size: 15px; font-weight: 700; margin-top: 12px; }
+.spinner { width: 28px; height: 28px; border: 3px solid var(--soft); border-top-color: var(--navy); border-radius: 50%;
+           margin: 18px auto 4px; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.applink { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.foot { color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 16px; }
+.foot a { color: var(--muted); }

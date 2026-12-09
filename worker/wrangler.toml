@@ -1,0 +1,25 @@
+name = "forkthevote"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Serves the join page and web vote from the repo root, next to the API.
+[assets]
+directory = ".."
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/.well-known/*", "/v/*"]
+
+[vars]
+CK_CONTAINER = "iCloud.com.borbole.ForkTheVote"
+CK_ENV = "production"
+TEAM_ID = "T8LWG3V8MA"
+# Filled in after you add the server-to-server key in CloudKit Dashboard:
+CK_KEY_ID = ""
+
+# Secrets (set once, never committed):
+#   npx wrangler secret put CK_PRIVATE_KEY   (paste the contents of ck_private_pkcs8.pem)
+#   npx wrangler secret put TOKEN_SECRET     (any long random string)
+
+routes = [
+  { pattern = "forkthevote.com", custom_domain = true },
+  { pattern = "www.forkthevote.com", custom_domain = true },
+]
