@@ -74,7 +74,9 @@ async function refresh(force = false) {
     lastData = text;
     const before = snap ? JSON.stringify(snap.stage) : '';
     snap = new Snapshot(data.game, data.players);
-    if (me && !data.players.some(p => p.id === me.playerId)) { me = null; store('ftv-' + code, null); }
+    // Don't forget who we are just because the player list doesn't show us yet:
+    // iCloud can take a few seconds to list someone who just joined. A save that
+    // the relay refuses (403) is what clears a lost identity.
     error = '';
     // Don't redraw under someone who is typing, dragging or browsing a sheet, unless the stage moved on.
     const stageSame = before === JSON.stringify(snap.stage);
@@ -151,13 +153,15 @@ function render() {
       ? message('This vote already started', `${snap.game.hostName}'s vote is underway, so new people can't join.`, true)
       : renderJoin();
   }
-  if (snap.game.started && !snap.active.some(p => p.id === me.playerId)) {
+  const inRoster = snap.game.roster.includes(me.playerId) && !snap.game.dropped.includes(me.playerId);
+  if (snap.game.started && (!inRoster || snap.player(me.playerId)?.left)) {
     return stage.id === 'results' ? renderResults()
       : message('The vote went on without you', "You can still see the winner here when voting's done.", true);
   }
+  if (stage.id === 'lobby') return renderLobby();
   const mine = snap.player(me.playerId);
+  if (!mine) return renderLanding();   // iCloud hasn't listed us yet; the next refresh will
   switch (stage.id) {
-    case 'lobby': return renderLobby();
     case 'picks': return mine.picksDone ? waiting('Picks are in', 'Waiting for everyone to add theirs.') : renderPicks();
     case 'review': return waiting('Almost time to vote', `${snap.game.hostName} is checking the list for duplicates.`);
     case 'veto': return mine.vetoDone ? waiting('Veto saved', 'Waiting for everyone else to veto.') : renderVeto();
@@ -207,12 +211,14 @@ function renderJoin() {
 
 function renderLobby() {
   const g = snap.game;
+  const people = snap.active.some(p => p.id === me.playerId) ? snap.active
+    : [...snap.active, { id: me.playerId, name: me.name }];
   const rules = `Rules: ${g.picksPerPlayer} picks each${g.vetoEnabled ? ', veto round on' : ''}${g.area ? `, near ${g.area.name}` : ''}.`;
   show(`<div class="content">${header('Multiple Devices', "You're in!", `Waiting for ${g.hostName} to start the vote.`)}
     <div class="codecard"><div class="cap">Vote code</div><div class="code">${esc(code)}</div>
       <button class="capsule" data-action="invite">${ICON.share} Invite Friends</button></div>
-    <div class="section"><div class="sh">${snap.active.length} joined</div><div class="group">
-      ${snap.active.map(p => `<div class="r"><span class="c-brand">${ICON.person}</span><span class="grow">${esc(p.name)}</span>
+    <div class="section"><div class="sh">${people.length} joined</div><div class="group">
+      ${people.map(p => `<div class="r"><span class="c-brand">${ICON.person}</span><span class="grow">${esc(p.name)}</span>
         ${p.id === g.hostID ? '<span class="tag">Host</span>' : ''}${p.id === me.playerId ? '<span class="tag">You</span>' : ''}</div>`).join('')}
     </div><div class="sf">${esc(rules)}</div></div>
     <p class="sub center" style="color:var(--secondary);font-size:13px;font-weight:600;padding:22px 24px 0">${footNote}</p>${banner()}</div>`, true);
