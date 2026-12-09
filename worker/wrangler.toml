@@ -13,7 +13,7 @@ CK_CONTAINER = "iCloud.com.borbole.ForkTheVote"
 CK_ENV = "production"
 TEAM_ID = "T8LWG3V8MA"
 # Filled in after you add the server-to-server key in CloudKit Dashboard:
-CK_KEY_ID = ""
+CK_KEY_ID = "b09edd39b3210cfbd7d40f1afc63eb3ec73eabfd9b4dee9da5278567dd240a67"
 
 # Secrets (set once, never committed):
 #   npx wrangler secret put CK_PRIVATE_KEY   (paste the contents of ck_private_pkcs8.pem)
