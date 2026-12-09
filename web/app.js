@@ -61,9 +61,14 @@ async function call(path, body) {
   return data;
 }
 
+let refreshSeq = 0;
 async function refresh(force = false) {
+  const mySeq = ++refreshSeq;
   try {
     const data = await call('/game/' + code);
+    // A newer refresh started while this one was out (for example right after joining
+    // or saving): drop this older answer so it can't undo what just happened.
+    if (mySeq !== refreshSeq) return;
     const text = JSON.stringify(data);
     if (!force && text === lastData && snap && !error) return;
     lastData = text;
@@ -77,6 +82,7 @@ async function refresh(force = false) {
     if (stageSame && (typing || sheetOpen) && !force) return;
     if (!stageSame && sheetOpen) { sheetOpen = false; sheetHost.innerHTML = ''; }
   } catch (e) {
+    if (mySeq !== refreshSeq) return;
     if (e.status === 404) snap = null;
     error = e.message;
   }
