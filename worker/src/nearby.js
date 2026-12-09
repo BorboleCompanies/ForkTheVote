@@ -74,14 +74,16 @@ export async function geocode(env, url, fail, json) {
 async function search(env, lat, lon, miles, queries, categories) {
   const dLat = (miles * MI) / 111320;
   const dLon = dLat / Math.max(0.2, Math.cos(lat * Math.PI / 180));
-  const region = [lat + dLat, lon + dLon, lat - dLat, lon - dLon].map(n => n.toFixed(5)).join(',');
-  // Round the center (~500 m) so nearby people share cached results.
-  const center = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+  // Apple takes a search area or a center point, not both. The area matches the app's
+  // MKLocalSearch region. The center is rounded (~100 m) so nearby people share cached results.
+  const cLat = Number(lat.toFixed(3)), cLon = Number(lon.toFixed(3));
+  const region = [cLat + dLat, cLon + dLon, cLat - dLat, cLon - dLon].map(n => n.toFixed(4)).join(',');
   const batches = await Promise.all(queries.map(q => maps(env, '/v1/search', {
-    q, searchLocation: center, searchRegion: region, resultTypeFilter: 'Poi',
+    q, searchRegion: region, resultTypeFilter: 'Poi',
     includePoiCategories: categories.join(','), lang: 'en-US',
-  }, 600).then(d => d.results || []).catch(() => [])));
-  return batches.flat();
+  }, 600).then(d => d.results || []).catch(err => { console.error(String(err)); return null; })));
+  if (batches.every(b => b === null)) throw new Error('Maps search failed');
+  return batches.filter(Boolean).flat();
 }
 
 /** GET from the Maps Server API, with the edge cache in front. */
@@ -96,7 +98,7 @@ async function maps(env, path, params, ttl) {
     token = null;
     res = await fetch(`https://maps-api.apple.com${path}?${qs}`, { headers: { Authorization: `Bearer ${await accessToken(env)}` } });
   }
-  if (!res.ok) throw new Error(`Maps ${path} ${res.status}`);
+  if (!res.ok) throw new Error(`Maps ${path} ${res.status} ${(await res.text()).slice(0, 200)}`);
   const data = await res.json();
   await cache.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Cache-Control': `max-age=${ttl}` } }));
   return data;
