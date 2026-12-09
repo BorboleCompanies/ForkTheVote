@@ -85,7 +85,10 @@ async function join(env, input) {
   if (game.started) throw fail(409, 'That vote has already started.');
   if (players.filter(p => !p.left).length >= MAX_PLAYERS) throw fail(409, 'That vote is full (8 people).');
 
-  const playerId = 'web-' + crypto.randomUUID();
+  // The App Clip picks its own ID (same form as ours), so its shared screens know "me".
+  const wanted = /^web-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(input.playerId || '') ? input.playerId : null;
+  if (wanted && players.some(p => p.id === wanted)) throw fail(403, 'This phone is no longer part of that vote. Join again.');
+  const playerId = wanted || 'web-' + crypto.randomUUID();
   await saveFields(env, code, playerId, {
     gameCode: code, playerID: playerId, name, joinedAt: { value: Date.now(), type: 'TIMESTAMP' },
     picks: '[]', picksDone: 0, veto: '-', vetoDone: 0, ranking: '[]', rankDone: 0,
