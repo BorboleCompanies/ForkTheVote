@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>Join a vote · Fork the Vote</title>
   <meta name="description" content="You're invited to a Fork the Vote. Everyone picks, everyone ranks, one place wins.">
   <meta property="og:title" content="You're invited to vote on dinner">
@@ -10,20 +12,19 @@
   <meta name="apple-itunes-app" content="app-id=6761288326, affiliate-data=pt=128458725&amp;ct=invite">
   <link rel="icon" href="../web/icon.png">
   <link rel="apple-touch-icon" href="../web/icon.png">
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../web/style.css">
 </head>
 <body>
-  <main class="card" id="app" aria-live="polite">
-    <img class="logo" src="../web/icon.png" alt="Fork the Vote">
-    <h1>You're invited to vote!</h1>
-    <p class="sub">Everyone picks. One place wins.</p>
-    <noscript><p class="sub">Turn on JavaScript to vote here, or get the app below.</p></noscript>
+  <main id="app" aria-live="polite">
+    <div class="content center" style="display:flex;flex-direction:column;justify-content:center">
+      <img class="logo" src="../web/icon.png" alt="Fork the Vote">
+      <noscript><p class="sub">Turn on JavaScript to vote here, or get the free iPhone app.</p></noscript>
+    </div>
   </main>
-  <p class="foot">
-    <a href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=webvote&amp;mt=8">Fork the Vote for iPhone</a>
-    · <a href="../privacy.html">Privacy</a>
-  </p>
+  <div id="sheet"></div>
   <script type="module" src="../web/app.js"></script>
 </body>
 </html>

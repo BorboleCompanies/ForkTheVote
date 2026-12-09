@@ -20,6 +20,8 @@
 //   TOKEN_SECRET   secret: random string used to sign guest tokens
 //   TEAM_ID        T8LWG3V8MA
 
+import { nearby, geocode } from "./nearby.js";
+
 const CODE_RE = /^[A-Z0-9]{6}$/;
 const MAX_PLAYERS = 8;
 
@@ -58,6 +60,8 @@ async function api(request, env, url) {
     const players = await fetchPlayers(env, code);
     return json({ game, players }, 200, { 'Cache-Control': 'no-store' });
   }
+  if (request.method === 'GET' && parts[1] === 'nearby') return nearby(env, url, fail, json);
+  if (request.method === 'GET' && parts[1] === 'geocode') return geocode(env, url, fail, json);
   if (request.method === 'POST' && parts[1] === 'join') return join(env, await body(request));
   if (request.method === 'POST' && parts[1] === 'player') return updatePlayer(env, await body(request));
   throw fail(404, 'Not found');

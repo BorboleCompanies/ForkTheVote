@@ -1,32 +1,53 @@
 // Fork the Vote: vote in the browser.
-// Talks to the relay (worker/src/index.js); works out the stage with logic.js,
-// exactly as the phones do.
-import { Snapshot, dedupeKey } from './logic.js';
+// Screens, wording and rules mirror the iOS app's Multiple Devices views
+// (OnlineStageViews.swift). The stage logic is shared via logic.js.
+import { Snapshot } from './logic.js';
 
 const API = location.hostname.endsWith('github.io') ? 'https://forkthevote.com/api' : '/api';
 const APP_STORE = 'https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&ct=webvote&mt=8';
 const POLL_MS = 4000;
+const IS_APPLE = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
 
 const app = document.getElementById('app');
+const sheetHost = document.getElementById('sheet');
 const code = (new URLSearchParams(location.search).get('code') || '')
   .toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 
-let me = load();          // { playerId, token, name }
-let snap = null;          // latest Snapshot
-let draft = {};           // unsaved choices for the current stage
+let me = load('ftv-' + code);   // { playerId, token, name }
+let snap = null;
+let lastData = '';
+let draft = {};                 // unsaved choices for the current stage
 let draftStage = '';
 let busy = false;
 let error = '';
-let timer = null;
-let lastData = '';
+let menuOpen = false;
+let sheetOpen = false;
+
+// MARK: Icons (SF Symbol look-alikes)
+
+const ICON = {
+  person: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 14a8 8 0 0 1-6.1-2.8C7 15.6 9.3 14.7 12 14.7s5 .9 6.1 2.5A8 8 0 0 1 12 20Z"/></svg>',
+  hourglass: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2h12M6 22h12M7 2c0 5 5 6 5 10s-5 5-5 10M17 2c0 5-5 6-5 10s5 5 5 10"/></svg>',
+  check: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z"/></svg>',
+  xmark: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.2 12.8-1.4 1.4L12 13.4l-2.8 2.8-1.4-1.4 2.8-2.8-2.8-2.8 1.4-1.4 2.8 2.8 2.8-2.8 1.4 1.4-2.8 2.8 2.8 2.8Z"/></svg>',
+  info: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9" stroke-linecap="round"/></svg>',
+  done: '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="4" y="6" width="16" height="2" rx="1"/><rect x="4" y="11" width="16" height="2" rx="1"/><rect x="4" y="16" width="16" height="2" rx="1"/></svg>',
+  search: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="color:var(--secondary)"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>',
+  bigsearch: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.5-4.5"/></svg>',
+  slash: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7Z"/><path d="M3 3l18 18"/></svg>',
+  fork: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 2v8a2 2 0 0 0 2 2v10M11 2v8M5 2v6M17 22V2c-2 1-3 4-3 8h3"/></svg>',
+  car: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11h1v7h-2v2h-2v-2H8v2H6v-2H4v-7h1Zm2.1 0h9.8l-1.1-3.3a1 1 0 0 0-1-.7H9.2a1 1 0 0 0-1 .7L7.1 11ZM7 13.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>',
+};
 
 // MARK: Storage (best effort: some browsers block it)
 
-function load() {
-  try { return JSON.parse(localStorage.getItem('ftv-' + code) || 'null'); } catch { return null; }
-}
-function save(value) {
-  try { value ? localStorage.setItem('ftv-' + code, JSON.stringify(value)) : localStorage.removeItem('ftv-' + code); } catch {}
+function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
+function store(key, value) {
+  try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
 
 // MARK: Network
@@ -40,20 +61,21 @@ async function call(path, body) {
   return data;
 }
 
-async function refresh() {
+async function refresh(force = false) {
   try {
     const data = await call('/game/' + code);
     const text = JSON.stringify(data);
-    const changed = text !== lastData || error;
+    if (!force && text === lastData && snap && !error) return;
     lastData = text;
-    if (!changed && snap) return;           // nothing new: don't disturb typing
-    const { game, players } = data;
-    const before = snap?.stage;
-    snap = new Snapshot(game, players);
-    const typing = document.activeElement?.tagName === 'INPUT';
-    if (typing && before && JSON.stringify(before) === JSON.stringify(snap.stage)) { error = ''; return; }
-    if (me && !players.some(p => p.id === me.playerId)) { me = null; save(null); }
+    const before = snap ? JSON.stringify(snap.stage) : '';
+    snap = new Snapshot(data.game, data.players);
+    if (me && !data.players.some(p => p.id === me.playerId)) { me = null; store('ftv-' + code, null); }
     error = '';
+    // Don't redraw under someone who is typing, dragging or browsing a sheet, unless the stage moved on.
+    const stageSame = before === JSON.stringify(snap.stage);
+    const typing = document.activeElement?.tagName === 'INPUT' || document.querySelector('.dragging');
+    if (stageSame && (typing || sheetOpen) && !force) return;
+    if (!stageSame && sheetOpen) { sheetOpen = false; sheetHost.innerHTML = ''; }
   } catch (e) {
     if (e.status === 404) snap = null;
     error = e.message;
@@ -66,49 +88,47 @@ async function update(fields) {
   try {
     await call('/player', { code, playerId: me.playerId, token: me.token, fields });
     draft = {};
-    await refresh();
+    await refresh(true);
   } catch (e) {
     error = e.message;
-    if (e.status === 403) { me = null; save(null); }
+    if (e.status === 403) { me = null; store('ftv-' + code, null); }
   } finally { busy = false; render(); }
 }
 
-function startPolling() {
-  clearInterval(timer);
-  timer = setInterval(() => { if (!document.hidden && !busy) refresh(); }, POLL_MS);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-}
-
-// MARK: Rendering helpers
+// MARK: Helpers
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const h = (strings, ...values) => strings.reduce((out, s, i) => out + s + (i < values.length ? values[i] : ''), '');
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
+const optName = k => snap.option(k)?.pick.name ?? k;
 
-function header(label, title, sub = '') {
-  return h`<img class="logo small" src="../web/icon.png" alt="">
-    <div class="label">${esc(label)}</div><h2>${esc(title)}</h2>${sub ? h`<p class="sub">${sub}</p>` : ''}`;
+function header(label, title, sub = '', color = '') {
+  return `<div class="header"><div class="label ${color}">${esc(label)}</div><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</div>`;
+}
+function bigButton(text, { action, color = '', enabled = true } = {}) {
+  return `<button class="big ${color}" data-action="${action}" ${enabled && !busy ? '' : 'disabled'}>${busy ? '<span class="spinner"></span>' : esc(text)}</button>`;
+}
+const banner = () => error ? `<div class="banner">${esc(error)}</div>` : '';
+const menu = () => me && snap && snap.stage.id !== 'results' && snap.stage.id !== 'cancelled'
+  ? `<button class="menu-btn" data-action="menu" aria-label="More">•••</button>
+     ${menuOpen ? '<div class="menu"><button data-action="leave">Leave Vote</button></div>' : ''}` : '';
+const infoBtn = key => `<button class="info" data-info="${esc(key)}" aria-label="Details">${ICON.info}</button>`;
+const footNote = 'This page updates on its own. You can close it and come back to your invite link anytime.';
+
+function mapsLink(pick) {
+  const q = encodeURIComponent(pick.name);
+  if (pick.lat != null) {
+    return IS_APPLE ? `https://maps.apple.com/?q=${q}&ll=${pick.lat},${pick.lon}`
+      : `https://www.google.com/maps/search/?api=1&query=${q}%20${pick.lat},${pick.lon}`;
+  }
+  return IS_APPLE ? `https://maps.apple.com/?q=${q}` : `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
-function people(list, waitingIds = new Set()) {
-  return h`<div class="people">${list.map(p =>
-    h`<span class="chip ${waitingIds.size ? (waitingIds.has(p.id) ? 'waiting' : 'done') : ''}">${esc(p.name)}</span>`).join('')}</div>`;
+function show(html, grouped = false) {
+  app.classList.toggle('grouped', grouped);
+  app.innerHTML = html + menu();
+  bind();
 }
-
-function waitingNote() {
-  const waiting = snap.waitingOn;
-  const ids = new Set(waiting.map(p => p.id));
-  const stage = snap.stage.id;
-  let text = waiting.length ? `Waiting on ${waiting.map(p => esc(p.name)).join(', ')}.` : 'Almost there…';
-  if (stage === 'review') text = `${esc(snap.game.hostName)} is checking the picks for duplicates.`;
-  return h`<div class="spinner"></div><p class="note">${text}</p>${people(snap.active, ids)}`;
-}
-
-function appLink(text = 'Want push alerts and nearby search? Get the free app.') {
-  return h`<div class="applink"><p class="note">${text}</p>
-    <a class="btn secondary" style="margin-top:10px" href="${APP_STORE}">Get Fork the Vote</a></div>`;
-}
-
-const errorLine = () => error ? h`<p class="error">${esc(error)}</p>` : '';
 
 // MARK: Screens
 
@@ -116,189 +136,492 @@ function render() {
   if (!code) return renderNoCode();
   if (!snap) return renderLanding();
   const stage = snap.stage;
-  const stageKey = stage.id + (stage.round || '');
-  if (stageKey !== draftStage) { draft = {}; draftStage = stageKey; }
-  if (stage.id === 'cancelled') return show(header('Vote ended', 'This vote was ended.', 'The host ended it before a winner was picked.') + appLink('Start your own vote with the free app.'));
-  if (!me) return snap.game.started ? renderStartedWithoutMe() : renderJoin();
-  const mine = snap.player(me.playerId);
-  if (snap.game.started && !snap.active.some(p => p.id === me.playerId)) {
-    return show(header('Vote in progress', "You're not in this round", 'The vote started without you, or the host removed you.') + appLink());
+  const key = stage.id + (stage.round || '');
+  if (key !== draftStage) { draft = {}; draftStage = key; }
+  if (stage.id === 'cancelled') return message('Vote ended', `${snap.game.hostName} ended this vote.`, true);
+  if (!me) {
+    if (stage.id === 'results') return renderResults();
+    return snap.game.started
+      ? message('This vote already started', `${snap.game.hostName}'s vote is underway, so new people can't join.`, true)
+      : renderJoin();
   }
+  if (snap.game.started && !snap.active.some(p => p.id === me.playerId)) {
+    return stage.id === 'results' ? renderResults()
+      : message('The vote went on without you', "You can still see the winner here when voting's done.", true);
+  }
+  const mine = snap.player(me.playerId);
   switch (stage.id) {
-    case 'lobby': return show(header(`Code ${code}`, "You're in!", `Waiting for ${esc(snap.game.hostName)} to start the vote.`)
-      + '<div class="spinner"></div>' + people(snap.active) + leaveButton());
-    case 'picks': return mine.picksDone ? waitScreen('Picks') : renderPicks();
-    case 'review': return waitScreen('Picks are in');
-    case 'veto': return mine.vetoDone ? waitScreen('Veto') : renderVeto();
-    case 'ranking': return mine.rankDone ? waitScreen('Rank') : renderRank(snap.remaining.map(o => o.key), 'Rank', 'Your favorite first', null);
-    case 'tiebreak': return mine.tiebreaks[String(stage.round)] != null ? waitScreen("It's a tie")
-      : renderRank(stage.tied, stage.round > 1 ? 'Still tied! 🤝' : "It's a tie! 🤝",
-        stage.round >= 2 ? 'Rank them one more time. If it’s still tied, a coin flip decides.' : 'Rank the tied places one more time.', stage.round);
+    case 'lobby': return renderLobby();
+    case 'picks': return mine.picksDone ? waiting('Picks are in', 'Waiting for everyone to add theirs.') : renderPicks();
+    case 'review': return waiting('Almost time to vote', `${snap.game.hostName} is checking the list for duplicates.`);
+    case 'veto': return mine.vetoDone ? waiting('Veto saved', 'Waiting for everyone else to veto.') : renderVeto();
+    case 'ranking': return mine.rankDone ? waiting('Ranking saved', 'Waiting for everyone else to rank.') : renderRank(snap.remaining.map(o => o.key), null);
+    case 'tiebreak': return mine.tiebreaks[String(stage.round)] != null
+      ? waiting('Tiebreak saved', 'Waiting for everyone else to break the tie.') : renderRank(stage.tied, stage.round);
     case 'results': return renderResults();
   }
 }
 
-function show(html) { app.innerHTML = html; bind(); }
+function message(title, text, withApp = false) {
+  show(`<div class="content center" style="display:flex;flex-direction:column;justify-content:center;padding:0 24px">
+    <img class="logo" src="../web/icon.png" alt="">
+    <h1 style="font:600 24px var(--display);margin-top:18px">${esc(title)}</h1>
+    <p class="sub" style="color:var(--secondary);margin-top:10px">${esc(text)}</p></div>
+    ${withApp ? `<div class="bottom"><a class="big" href="${APP_STORE}">Start your own vote</a></div>` : ''}`);
+}
 
 function renderNoCode() {
-  show(h`<img class="logo" src="../web/icon.png" alt="Fork the Vote"><h1>Join a vote</h1>
-    <p class="sub">Enter the 6-character code from your invite.</p>
-    <form class="stack" data-action="code"><input type="text" name="code" maxlength="6" autocapitalize="characters"
-      autocomplete="off" placeholder="ABC234" aria-label="Vote code" required>
-    <button class="btn">Continue</button></form>`);
+  show(`<div class="content">${header('Join a Vote', 'Got a vote code?', 'Ask the host for the 6-letter code. Joining is free.')}
+    <form data-form="code" class="pad"><input class="field" style="width:100%;font:700 24px var(--display);letter-spacing:4px;text-transform:uppercase"
+      name="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123" aria-label="Vote code"></form></div>
+    <div class="bottom">${bigButton('Continue', { action: 'code' })}</div>`);
 }
 
 function renderLanding() {
-  const notFound = error && /No vote/.test(error);
-  show(h`<img class="logo" src="../web/icon.png" alt="Fork the Vote">
-    <h1>${notFound ? 'Vote not found' : "You're invited to vote!"}</h1>
-    <p class="sub">${notFound ? 'Check the code with whoever invited you.' : 'Everyone picks. One place wins.'}</p>
-    <div class="code">${esc(code)}</div>
-    ${notFound ? '' : '<div class="spinner"></div>'}${notFound ? '' : errorLine()}`);
+  if (error && /No vote/.test(error)) {
+    return message("Can't find that vote", 'It may have ended or expired. Check the code with whoever invited you.', true);
+  }
+  show(`<div class="content center" style="display:flex;flex-direction:column;justify-content:center">
+    <img class="logo" src="../web/icon.png" alt=""><div style="margin-top:22px"><span class="spinner dark"></span></div>${banner()}</div>`);
 }
 
 function renderJoin() {
-  show(h`<img class="logo" src="../web/icon.png" alt="Fork the Vote">
-    <h1>${esc(snap.game.hostName)} invited you to vote!</h1>
-    <p class="sub">Everyone picks. One place wins.</p>
-    <div class="code">${esc(code)}</div>
-    <form class="stack" data-action="join">
-      <input type="text" name="name" maxlength="24" placeholder="Your name" aria-label="Your name" autocomplete="given-name" required>
-      <button class="btn" ${busy ? 'disabled' : ''}>Vote in your browser</button>
-    </form>${errorLine()}
-    <p class="or">or</p>
-    <a class="btn secondary" href="${APP_STORE}">Get the free iPhone app</a>
-    ${people(snap.active)}`);
+  const g = snap.game;
+  show(`<div class="content">${header('Join a Vote', `${g.hostName} invited you to vote!`, 'Everyone picks. One place wins. Joining is free, right here in your browser.')}
+    <div class="codecard"><div class="cap">Vote code</div><div class="code" style="margin-bottom:0">${esc(code)}</div></div>
+    <div class="section"><div class="sh">Your name</div>
+      <form data-form="join" style="padding:0 16px"><input class="field" style="width:100%;background:var(--row)" name="name" maxlength="24"
+        value="${esc(load('ftv-name') || '')}" placeholder="Name" autocomplete="given-name" enterkeyhint="go" aria-label="Your name"></form></div>
+    <div class="section"><div class="sh">${snap.active.length} joined</div><div class="group">
+      ${snap.active.map(p => `<div class="r"><span class="c-brand">${ICON.person}</span><span class="grow">${esc(p.name)}</span>${p.id === g.hostID ? '<span class="tag">Host</span>' : ''}</div>`).join('')}
+    </div></div>${banner()}</div>
+    <div class="bottom">${bigButton('Join Vote', { action: 'join' })}
+      <p class="center" style="margin-top:12px"><a class="link" href="${APP_STORE}">On iPhone? Get the free app</a></p></div>`, true);
 }
 
-function renderStartedWithoutMe() {
-  show(header(`Code ${code}`, 'This vote already started', `${esc(snap.game.hostName)}'s vote is underway, so new people can't join.`)
-    + appLink('Start your own vote next time with the free app.'));
+function renderLobby() {
+  const g = snap.game;
+  const rules = `Rules: ${g.picksPerPlayer} picks each${g.vetoEnabled ? ', veto round on' : ''}${g.area ? `, near ${g.area.name}` : ''}.`;
+  show(`<div class="content">${header('Multiple Devices', "You're in!", `Waiting for ${g.hostName} to start the vote.`)}
+    <div class="codecard"><div class="cap">Vote code</div><div class="code">${esc(code)}</div>
+      <button class="capsule" data-action="invite">${ICON.share} Invite Friends</button></div>
+    <div class="section"><div class="sh">${snap.active.length} joined</div><div class="group">
+      ${snap.active.map(p => `<div class="r"><span class="c-brand">${ICON.person}</span><span class="grow">${esc(p.name)}</span>
+        ${p.id === g.hostID ? '<span class="tag">Host</span>' : ''}${p.id === me.playerId ? '<span class="tag">You</span>' : ''}</div>`).join('')}
+    </div><div class="sf">${esc(rules)}</div></div>
+    <p class="sub center" style="color:var(--secondary);font-size:13px;font-weight:600;padding:22px 24px 0">${footNote}</p>${banner()}</div>`, true);
 }
 
-function waitScreen(label) {
-  show(header(label, 'Thanks! You’re all set for now.', '') + waitingNote() + errorLine() + leaveButton());
+function waiting(title, text) {
+  const waitingOn = snap.waitingOn;
+  show(`<div class="content">${header(`Vote ${code}`, title, text)}
+    <div class="section"><div class="sh">${waitingOn.length ? `Waiting on ${waitingOn.length}` : "Everyone's done"}</div><div class="group">
+      ${snap.active.map(p => {
+        const w = snap.needsAction(p.id);
+        return `<div class="r"><span class="${w ? 'c-orange' : 'c-green'}">${w ? ICON.hourglass : ICON.check}</span>
+          <span class="grow">${esc(p.name)}${p.id === me.playerId ? ' (you)' : ''}</span></div>`;
+      }).join('')}
+    </div><div class="sf">${footNote}</div></div>${banner()}</div>`, true);
 }
 
 function renderPicks() {
   const n = snap.game.picksPerPlayer;
-  const picks = draft.picks ?? Array(n).fill('');
-  draft.picks = picks;
-  const taken = new Set(snap.active.filter(p => p.id !== me.playerId).flatMap(p => p.picks.map(x => dedupeKey(x.name))));
-  show(header('Your picks', `Where do you want to eat?`, `Add up to ${n} place${n === 1 ? '' : 's'}. Repeat picks merge automatically.`)
-    + h`<form class="stack" data-action="picks">${picks.map((v, i) =>
-      h`<input type="text" name="pick${i}" maxlength="80" value="${esc(v)}" placeholder="${i === 0 ? 'e.g. Tacos El Rey' : 'Another place (optional)'}"
-        aria-label="Pick ${i + 1}" autocomplete="off">`).join('')}
-      <button class="btn" ${busy ? 'disabled' : ''}>Submit picks</button></form>
-      ${taken.size ? h`<p class="note">Others have picked ${taken.size} place${taken.size === 1 ? '' : 's'} so far.</p>` : ''}`
-    + errorLine() + leaveButton());
+  if (!draft.names) { draft.names = Array(n).fill(''); draft.places = {}; }
+  const filled = draft.names.filter(s => s.trim()).length;
+  show(`<div class="content">${header('Your Picks', 'What sounds good?', `Pick ${n}. Nobody sees them until everyone's done.`)}
+    <form data-form="picks">${draft.names.map((v, i) => `<div class="pickrow"><span class="num ${v.trim() ? 'on' : ''}">${i + 1}</span>
+      <input class="field" name="pick${i}" maxlength="80" value="${esc(v)}" placeholder="Restaurant name" autocomplete="off"
+        enterkeyhint="${i < n - 1 ? 'next' : 'done'}" aria-label="Pick ${i + 1}"></div>`).join('')}</form>
+    <div class="pad" style="margin-top:8px"><button class="capsule" data-action="nearby">${ICON.pin} Suggest nearby</button></div>${banner()}</div>
+    <div class="bottom">${bigButton('Send My Picks', { action: 'picks', enabled: filled === n })}</div>`);
 }
 
 function renderVeto() {
-  const chosen = draft.veto ?? null;
-  show(header('Veto', 'Veto one?', 'Tap a place to knock it out, or skip.')
-    + h`<ul class="list">${snap.options.map(o =>
-      h`<li class="item ${chosen === o.key ? 'vetoed' : ''}" data-veto="${esc(o.key)}" role="button">${esc(o.name ?? o.pick.name)}</li>`).join('')}</ul>
-    <div class="stack"><button class="btn" data-action="veto" ${busy || !chosen ? 'disabled' : ''}>Veto it</button>
-    <button class="btn secondary" data-action="skipveto" ${busy ? 'disabled' : ''}>Skip, I'm fine with all</button></div>`
-    + errorLine() + leaveButton());
+  const sel = draft.veto ?? null;
+  show(`<div class="content">${header('Veto Round', 'Veto one?', 'Tap one to knock it out, or skip. Tap ⓘ for details.', 'red')}
+    ${snap.options.map(o => `<div class="vrow ${sel === o.key ? 'sel' : ''}" data-veto="${esc(o.key)}" role="button">
+      <span class="grow">${esc(o.pick.name)}</span>${sel === o.key ? ICON.xmark : ''}${infoBtn(o.key)}</div>`).join('')}
+    ${banner()}</div>
+    <div class="bottom"><div class="row2">
+      <button class="big plain" data-action="skipveto" ${busy ? 'disabled' : ''}>Skip</button>
+      <button class="big red" data-action="veto" ${sel && !busy ? '' : 'disabled'}>${busy ? '<span class="spinner"></span>' : (sel ? 'Veto It' : 'Select One')}</button>
+    </div></div>`);
 }
 
-function renderRank(keys, title, sub, round) {
-  const order = draft.order ?? [];
-  draft.order = order;
-  const name = k => snap.option(k)?.pick.name ?? k;
-  const done = order.length === keys.length;
-  show(header(round ? 'Tiebreak' : 'Rank', title, sub)
-    + h`<p class="note">Tap places in order: favorite first.</p><ul class="list">${keys.map(k => {
-      const i = order.indexOf(k);
-      return h`<li class="item ${i >= 0 ? 'picked' : ''}" data-rank="${esc(k)}" role="button">
-        <span class="badge">${i >= 0 ? i + 1 : ''}</span>${esc(name(k))}</li>`;
-    }).join('')}</ul>
-    <div class="stack"><button class="btn" data-action="rank" data-round="${round ?? ''}" ${busy || !done ? 'disabled' : ''}>Submit ranking</button>
-    ${order.length ? '<button class="btn ghost" data-action="undo">Undo last</button>' : ''}</div>`
-    + errorLine() + leaveButton());
+function renderRank(keys, round) {
+  if (!draft.order) draft.order = shuffle(keys);
+  const orange = round != null;
+  const hdr = round == null
+    ? header('Ranking Round', 'Rank them', 'Drag to rank. #1 is your favorite. Tap ⓘ for details.')
+    : header(round > 1 ? `Tiebreaker Round ${round}` : 'Tiebreaker', round > 1 ? 'Still Tied! 🤝' : "It's a Tie! 🤝",
+        round >= 2 ? "Last round. If it's still tied, a coin flip decides. Drag to reorder."
+          : 'These tied for first. Rank them to break it. Drag to reorder.', 'orange');
+  show(`<div class="content">${hdr}
+    <div class="section" style="margin-top:4px"><div class="group rank" id="ranklist">
+      ${draft.order.map((k, i) => `<div class="r" data-key="${esc(k)}"><span class="circle ${orange ? 'orange' : ''}">${i + 1}</span>
+        <span class="grow">${esc(optName(k))}</span>${infoBtn(k)}<span class="handle" aria-label="Drag to reorder">${ICON.grip}</span></div>`).join('')}
+    </div></div>${banner()}</div>
+    <div class="bottom">${bigButton(round == null ? 'Submit Ranking' : 'Submit', { action: 'rank', color: orange ? 'orange' : '' })}</div>`, true);
+  bindDrag(document.getElementById('ranklist'), order => { draft.order = order; render(); });
 }
 
 function renderResults() {
   const results = snap.results;
-  const top = results[0];
-  show(h`<img class="logo small" src="../web/icon.png" alt=""><div class="label">The winner</div>
-    <div class="winner"><div>🏆</div><div class="name">${esc(top?.option.pick.name ?? 'No winner')}</div>
-    ${snap.wonByCoinFlip ? '<p class="note">Still tied after two revotes, so a coin flip decided.</p>' : ''}</div>
-    <ul class="list">${results.slice(1).map((r, i) =>
-      h`<li class="item done"><span class="badge">${i + 2}</span>${esc(r.option.pick.name)}<span class="meta">${r.score} pts</span></li>`).join('')}
-    ${snap.vetoedOptions.map(o => h`<li class="item done vetoed">${esc(o.pick.name)}<span class="meta">vetoed</span></li>`).join('')}</ul>
-    <p class="note">Lower points win: each person's ranks, added up.</p>`
-    + appLink('Host your own vote next time. Fork the Vote is free on iPhone.'));
+  const win = results[0];
+  show(`<div class="content" style="padding-top:max(52px, env(safe-area-inset-top))">
+    ${win ? `<div class="winner"><div class="party">🎉</div><div class="cap">Today's Winner</div><div class="name">${esc(win.option.pick.name)}</div>
+      ${snap.wonByCoinFlip ? '<div class="coin">Tie broken by coin flip 🪙</div>' : ''}
+      <div style="margin-top:12px"><a class="link" style="font:600 16px var(--display);display:inline-flex;gap:6px;align-items:center;text-decoration:none"
+        href="${mapsLink(win.option.pick)}" target="_blank" rel="noopener">${ICON.car} Directions</a></div></div>` : ''}
+    <div class="h3">Full Results</div>
+    ${results.map((r, i) => `<div class="resrow"><span class="rnum ${i === 0 ? 'first' : ''}">${i + 1}</span>
+      <span class="grow" style="font-weight:${i === 0 ? 800 : 600}">${esc(r.option.pick.name)}</span>${infoBtn(r.option.key)}<span class="pts">${r.score} pts</span></div>`).join('')}
+    ${snap.vetoedOptions.length ? `<div class="h3 sec">Vetoed</div>${snap.vetoedOptions.map(o => `<div class="resrow"><span class="grow struck">${esc(o.pick.name)}</span></div>`).join('')}` : ''}
+    <p class="sub center" style="color:var(--secondary);font-size:13px;font-weight:600;padding:18px 24px 0">Lower points win: everyone's ranks, added up.</p></div>
+    <div class="bottom"><a class="big" href="${APP_STORE}">Host your own vote</a>
+      <p class="center" style="color:var(--secondary);font-size:13px;font-weight:600;margin-top:10px">Fork the Vote is free on iPhone.</p></div>`);
 }
 
-function leaveButton() { return '<button class="btn ghost" data-action="leave">Leave this vote</button>'; }
+// MARK: Drag to rank (pointer events: touch, pen and mouse, so Android works too)
+
+function bindDrag(list, onDone) {
+  if (!list) return;
+  list.querySelectorAll('.handle').forEach(handle => handle.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const row = handle.closest('.r');
+    const rows = [...list.children];
+    const from = rows.indexOf(row);
+    const rects = rows.map(r => r.getBoundingClientRect());
+    const h = rects[from].height;
+    const startY = e.clientY;
+    let to = from;
+    row.classList.add('dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch {}
+    buzz(12);
+    const move = ev => {
+      const dy = Math.max(rects[0].top - rects[from].top, Math.min(rects.at(-1).top - rects[from].top, ev.clientY - startY));
+      row.style.transform = `translateY(${dy}px)`;
+      const target = Math.max(0, Math.min(rows.length - 1, Math.round((rects[from].top + dy - rects[0].top) / h)));
+      if (target !== to) { to = target; buzz(5); }
+      rows.forEach((r, i) => {
+        if (r === row) return;
+        let shift = 0;
+        if (from < to && i > from && i <= to) shift = -h;
+        if (from > to && i >= to && i < from) shift = h;
+        r.style.transform = shift ? `translateY(${shift}px)` : '';
+      });
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      const order = rows.map(r => r.dataset.key);
+      const [k] = order.splice(from, 1);
+      order.splice(to, 0, k);
+      rows.forEach(r => { r.style.transform = ''; r.classList.remove('dragging'); });
+      onDone(order);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  }));
+}
+
+// MARK: Sheets: place details and Nearby
+
+function openSheet(html, short = false) {
+  sheetOpen = true;
+  sheetHost.innerHTML = `<div class="scrim" data-close><div class="sheet ${short ? 'short' : ''}" role="dialog">${html}</div></div>`;
+  bindSheetClose(closeSheet);
+}
+function bindSheetClose(fn) {
+  sheetHost.querySelector('.scrim').onclick = e => { if (e.target.classList.contains('scrim')) fn(); };
+  sheetHost.querySelectorAll('[data-done]').forEach(b => { b.onclick = fn; });
+}
+function closeSheet() {
+  sheetOpen = false;
+  sheetHost.innerHTML = '';
+  render();
+}
+
+function detailsHTML(pick, extra = '') {
+  return `<div class="sheetbar"><span></span><button data-done>Done</button></div>
+    <div class="details"><h2>${esc(pick.name)}</h2>
+      ${pick.category || pick.miles != null ? `<div class="m">${esc(pick.category || 'Restaurant')}${pick.miles != null ? ` · ${pick.miles.toFixed(1)} mi` : ''}</div>` : ''}
+      ${pick.address ? `<div class="addr">${esc(pick.address)}</div>` : ''}
+      <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+        <a class="capsule" href="${mapsLink(pick)}" target="_blank" rel="noopener">${ICON.pin} ${IS_APPLE ? 'Open in Maps' : 'Open in Google Maps'}</a>${extra}</div>
+      <div class="premium"><b>See more with Premium</b>Photos, ratings, price, hours and what reviewers say come with Fork the Vote Premium in the iPhone app.
+        <div style="margin-top:10px"><a class="link" style="padding:0" href="${APP_STORE}">Get Fork the Vote</a></div></div>
+    </div>`;
+}
+function openDetails(pick) { openSheet(detailsHTML(pick), true); }
+
+const CUISINES = ['All', 'Pizza', 'Mexican', 'Italian', 'Asian', 'Sushi', 'Burgers', 'BBQ', 'Breakfast', 'Coffee'];
+const nearby = { miles: load('ftv-miles') || 10, cuisine: 'All', q: '', area: undefined, here: null, places: [], state: 'ok', seq: 0 };
+
+function openNearby() {
+  if (nearby.area === undefined) nearby.area = snap.game.area ?? null;
+  openSheet(`<div class="sheetbar"><span style="min-width:50px"></span><span class="t">Nearby</span><button data-done>Done</button></div>
+    <div class="controls" id="nb-controls"></div><div class="plist" id="nb-list"></div>`);
+  drawNearbyControls();
+  loadNearby();
+}
+
+const openSlots = () => draft.names.filter(s => !s.trim()).length;
+const isPicked = p => draft.names.some(n => n.trim().toLowerCase() === p.name.toLowerCase());
+
+function drawNearbyControls() {
+  const el = document.getElementById('nb-controls');
+  if (!el) return;
+  const preset = snap.game.area;
+  const note = nearby.area ? (preset && nearby.area.name === preset.name ? 'Set by the host' : 'Not your current location') : '';
+  const slots = openSlots();
+  el.innerHTML = `<button class="areabtn" data-nb="area">${ICON.pin}<span><div>${esc(nearby.area?.name ?? 'Current Location')}</div>
+      ${note ? `<div class="note">${note}</div>` : ''}</span><span class="chg">Change</span></button>
+    <div class="search">${ICON.search}<input id="nb-q" value="${esc(nearby.q)}" placeholder="Search by name, like a favorite" autocomplete="off" enterkeyhint="search"></div>
+    <div class="seg">${[5, 10, 25].map(m => `<button data-miles="${m}" class="${nearby.miles === m ? 'on' : ''}">${m} mi</button>`).join('')}</div>
+    ${nearby.q.trim() ? '' : `<div class="chips">${CUISINES.map(c => `<button class="chip ${nearby.cuisine === c ? 'on' : ''}" data-cuisine="${c}">${c}</button>`).join('')}</div>`}
+    <div class="hint">${slots > 0 ? `Tap + to add a place (${slots} left), or tap its name for details.` : 'Your picks are full. Clear one to swap in a place.'}</div>`;
+  el.querySelectorAll('[data-miles]').forEach(b => b.onclick = () => { nearby.miles = +b.dataset.miles; store('ftv-miles', nearby.miles); buzz(); drawNearbyControls(); loadNearby(); });
+  el.querySelectorAll('[data-cuisine]').forEach(b => b.onclick = () => { nearby.cuisine = b.dataset.cuisine; buzz(); drawNearbyControls(); loadNearby(); });
+  el.querySelector('[data-nb=area]').onclick = openAreaPicker;
+  let t;
+  const input = el.querySelector('#nb-q');
+  input.oninput = () => {
+    const hadChips = !!nearby.q.trim();
+    nearby.q = input.value;
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (hadChips !== !!nearby.q.trim()) { drawNearbyControls(); const i = document.getElementById('nb-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+      loadNearby();
+    }, 400);
+  };
+}
+
+function getHere() {
+  return new Promise((resolve, reject) => {
+    if (nearby.here && Date.now() - nearby.here.at < 300000) return resolve(nearby.here);
+    if (!navigator.geolocation) return reject(new Error('unavailable'));
+    navigator.geolocation.getCurrentPosition(
+      p => { nearby.here = { latitude: p.coords.latitude, longitude: p.coords.longitude, at: Date.now() }; resolve(nearby.here); },
+      err => reject(err), { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
+  });
+}
+
+async function loadNearby() {
+  const seq = ++nearby.seq;
+  const q = nearby.q.trim();
+  drawNearbyList(q ? `Searching for “${esc(q)}”…` : `Finding places near ${esc(nearby.area?.name ?? 'you')}…`);
+  let where;
+  try { where = nearby.area ?? await getHere(); }
+  catch { if (seq === nearby.seq) { nearby.state = 'denied'; drawNearbyList(); } return; }
+  try {
+    const params = new URLSearchParams({ lat: where.latitude, lon: where.longitude, miles: nearby.miles });
+    if (q) params.set('q', q); else params.set('cuisine', nearby.cuisine);
+    const data = await call('/nearby?' + params);
+    if (seq !== nearby.seq) return;
+    nearby.places = data.places || [];
+    nearby.state = nearby.places.length ? 'ok' : (q ? 'nomatch' : 'none');
+  } catch {
+    if (seq !== nearby.seq) return;
+    nearby.state = 'failed';
+  }
+  drawNearbyList();
+}
+
+function drawNearbyList(loadingText) {
+  const el = document.getElementById('nb-list');
+  if (!el) return;
+  const msg = (icon, title, body, btn = '') => `<div class="empty">${icon}<div class="t">${title}</div><p>${body}</p>${btn}</div>`;
+  const state = nearby.state;
+  if (loadingText) el.innerHTML = `<div class="empty"><span class="spinner dark"></span><p style="margin-top:12px">${loadingText}</p></div>`;
+  else if (state === 'denied') el.innerHTML = msg(ICON.slash, 'Location is off', 'Allow location for this site to see places near you, or pick a city. You can always type your own picks.', '<button class="link" data-nb="pick-city" style="margin-top:8px">Choose a City</button>');
+  else if (state === 'failed') el.innerHTML = msg(ICON.fork, "Couldn't load places", 'Check your connection and try again.', '<button class="link" data-nb="retry" style="margin-top:8px">Try Again</button>');
+  else if (state === 'nomatch') el.innerHTML = msg(ICON.bigsearch, 'No matches nearby', 'Check the spelling, try a bigger distance, or just type it in as a pick.');
+  else if (state === 'none') el.innerHTML = msg(ICON.fork, 'Nothing found', 'Try a bigger distance or a different type of food.');
+  else {
+    const slots = openSlots();
+    el.innerHTML = nearby.places.map((p, i) => {
+      const picked = isPicked(p);
+      return `<div class="prow"><div class="grow" data-pdetail="${i}"><div class="n">${esc(p.name)}</div><div class="m">${esc(p.category)} · ${p.miles.toFixed(1)} mi</div></div>
+        <button class="addbtn ${picked ? 'done' : ''}" data-padd="${i}" ${picked || !slots ? 'disabled' : ''} aria-label="${picked ? 'Picked' : 'Add to picks'}">${picked ? ICON.done : ICON.plus}</button></div>`;
+    }).join('');
+  }
+  el.querySelector('[data-nb=retry]')?.addEventListener('click', loadNearby);
+  el.querySelector('[data-nb=pick-city]')?.addEventListener('click', openAreaPicker);
+  el.querySelectorAll('[data-padd]').forEach(b => b.onclick = () => addPick(nearby.places[+b.dataset.padd]));
+  el.querySelectorAll('[data-pdetail]').forEach(d => d.onclick = () => showNearbyDetail(nearby.places[+d.dataset.pdetail]));
+}
+
+function showNearbyDetail(p) {
+  const saved = sheetHost.innerHTML;
+  const canAdd = !isPicked(p) && openSlots() > 0;
+  sheetHost.innerHTML = `<div class="scrim"><div class="sheet short" role="dialog">${detailsHTML(p, canAdd ? '<button class="capsule" data-add-from-detail>Add to Picks</button>' : '')}</div></div>`;
+  const back = () => {
+    sheetHost.innerHTML = saved;
+    bindSheetClose(closeSheet);
+    drawNearbyControls();
+    drawNearbyList();
+  };
+  bindSheetClose(back);
+  const add = sheetHost.querySelector('[data-add-from-detail]');
+  if (add) add.onclick = () => { back(); addPick(p); };
+}
+
+function addPick(place) {
+  const slot = draft.names.findIndex(s => !s.trim());
+  if (slot < 0) return;
+  draft.names[slot] = place.name;
+  draft.places[place.name.toLowerCase()] = place;
+  buzz(15);
+  toast(`Added ${place.name}`);
+  drawNearbyControls();
+  drawNearbyList();
+}
+
+function openAreaPicker() {
+  const list = document.getElementById('nb-list');
+  const controls = document.getElementById('nb-controls');
+  if (!list || !controls) return;
+  controls.innerHTML = `<div class="search">${ICON.search}<input id="area-q" placeholder="City, neighborhood or ZIP" autocomplete="off" enterkeyhint="search"></div>
+    <button class="areabtn" data-area="here">${ICON.pin}<span>Current Location</span></button>
+    ${snap.game.area ? `<button class="areabtn" data-area="host">${ICON.pin}<span><div>${esc(snap.game.area.name)}</div><div class="note">Set by the host</div></span></button>` : ''}`;
+  list.innerHTML = '';
+  const choose = area => { nearby.area = area; drawNearbyControls(); loadNearby(); };
+  controls.querySelector('[data-area=here]').onclick = () => choose(null);
+  controls.querySelector('[data-area=host]')?.addEventListener('click', () => choose(snap.game.area));
+  const input = controls.querySelector('#area-q');
+  input.focus();
+  let t;
+  input.oninput = () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      const q = input.value.trim();
+      if (q.length < 2) { list.innerHTML = ''; return; }
+      try {
+        const data = await call('/geocode?q=' + encodeURIComponent(q));
+        list.innerHTML = (data.areas || []).map((a, i) => `<div class="prow"><div class="grow" data-a="${i}"><div class="n">${esc(a.name)}</div><div class="m">${esc(a.subtitle)}</div></div></div>`).join('')
+          || '<div class="empty"><p>No places found.</p></div>';
+        list.querySelectorAll('[data-a]').forEach(d => d.onclick = () => choose(data.areas[+d.dataset.a]));
+      } catch { list.innerHTML = "<div class=\"empty\"><p>Couldn't search. Try again.</p></div>"; }
+    }, 350);
+  };
+}
+
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 1400);
+}
 
 // MARK: Events
 
 function bind() {
-  app.querySelector('form[data-action=code]')?.addEventListener('submit', e => {
-    e.preventDefault();
-    const c = new FormData(e.target).get('code').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (c.length === 6) location.search = '?code=' + c;
+  app.querySelector('[data-action=menu]')?.addEventListener('click', () => { menuOpen = !menuOpen; render(); });
+  app.querySelector('[data-action=leave]')?.addEventListener('click', async () => {
+    menuOpen = false;
+    if (!window.confirm('Leave this vote? The others will carry on without you.')) return render();
+    await update({ left: true });
+    me = null; store('ftv-' + code, null); render();
   });
-  app.querySelector('form[data-action=join]')?.addEventListener('submit', async e => {
-    e.preventDefault();
-    const name = new FormData(e.target).get('name');
+
+  // Enter a code
+  const codeForm = app.querySelector('[data-form=code]');
+  const goCode = () => {
+    const c = codeForm.code.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length === 6) location.search = '?code=' + c;
+  };
+  codeForm?.addEventListener('submit', e => { e.preventDefault(); goCode(); });
+  if (codeForm) app.querySelector('[data-action=code]').addEventListener('click', goCode);
+
+  // Join
+  const joinForm = app.querySelector('[data-form=join]');
+  const join = async () => {
+    const name = joinForm.name.value.trim();
+    if (!name) { error = 'Enter your name.'; return render(); }
+    store('ftv-name', name);
     busy = true; error = ''; render();
     try {
       const res = await call('/join', { code, name, playerId: me?.playerId, token: me?.token });
-      me = { ...res, name }; save(me);
-      await refresh();
+      me = { ...res, name }; store('ftv-' + code, me);
+      await refresh(true);
     } catch (err) { error = err.message; } finally { busy = false; render(); }
+  };
+  joinForm?.addEventListener('submit', e => { e.preventDefault(); join(); });
+  if (joinForm) app.querySelector('[data-action=join]').addEventListener('click', join);
+
+  // Invite
+  app.querySelector('[data-action=invite]')?.addEventListener('click', async () => {
+    const url = `https://forkthevote.com/v/${code}`;
+    const text = `${snap.game.hostName} started a Fork the Vote! Tap to vote, no app needed: ${url}\n\nVote code: ${code}`;
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); toast('Invite copied'); }
+    } catch {}
   });
-  const picksForm = app.querySelector('form[data-action=picks]');
+
+  // Picks
+  const picksForm = app.querySelector('[data-form=picks]');
   if (picksForm) {
     picksForm.addEventListener('input', e => {
       const i = Number(e.target.name?.replace('pick', ''));
-      if (Number.isInteger(i)) draft.picks[i] = e.target.value;
+      if (!Number.isInteger(i)) return;
+      draft.names[i] = e.target.value;
+      e.target.previousElementSibling.classList.toggle('on', !!e.target.value.trim());
+      app.querySelector('[data-action=picks]').disabled = busy || draft.names.filter(s => s.trim()).length !== snap.game.picksPerPlayer;
     });
-    picksForm.addEventListener('submit', e => {
+    picksForm.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
       e.preventDefault();
-      const picks = draft.picks.map(s => s.trim()).filter(Boolean)
-        .filter((s, i, all) => all.findIndex(x => dedupeKey(x) === dedupeKey(s)) === i)
-        .map(name => ({ name }));
-      if (!picks.length) { error = 'Add at least one place.'; return render(); }
-      update({ picks, picksDone: true });
+      const next = picksForm.querySelector(`[name=pick${Number(e.target.name.replace('pick', '')) + 1}]`);
+      next ? next.focus() : e.target.blur();
     });
+    picksForm.addEventListener('focusout', () => setTimeout(() => {
+      if (document.activeElement?.tagName !== 'INPUT') refresh();
+    }, 50));
   }
-  app.querySelectorAll('[data-veto]').forEach(el => el.addEventListener('click', () => {
-    draft.veto = draft.veto === el.dataset.veto ? null : el.dataset.veto; render();
-  }));
-  app.querySelector('[data-action=veto]')?.addEventListener('click', () => update({ veto: draft.veto, vetoDone: true }));
-  app.querySelector('[data-action=skipveto]')?.addEventListener('click', () => update({ veto: '', vetoDone: true }));
-  app.querySelectorAll('[data-rank]').forEach(el => el.addEventListener('click', () => {
-    const k = el.dataset.rank;
-    const i = draft.order.indexOf(k);
-    if (i >= 0) draft.order.splice(i, 1); else draft.order.push(k);
-    render();
-  }));
-  app.querySelector('[data-action=undo]')?.addEventListener('click', () => { draft.order.pop(); render(); });
-  app.querySelector('[data-action=rank]')?.addEventListener('click', e => {
-    const round = e.target.dataset.round;
-    if (!round) return update({ ranking: draft.order, rankDone: true });
-    const mine = snap.player(me.playerId);
-    update({ tiebreaks: { ...mine.tiebreaks, [round]: draft.order } });
+  app.querySelector('[data-action=nearby]')?.addEventListener('click', () => { document.activeElement?.blur(); openNearby(); });
+  app.querySelector('[data-action=picks]')?.addEventListener('click', () => {
+    const picks = draft.names.map(s => s.trim()).filter(Boolean).map(name => {
+      const place = draft.places[name.toLowerCase()];
+      return place ? { name, lat: place.lat, lon: place.lon, category: place.category } : { name };
+    });
+    buzz(20);
+    update({ picks, picksDone: true });
   });
-  app.querySelector('[data-action=leave]')?.addEventListener('click', async () => {
-    if (!confirmLeave()) return;
-    await update({ left: true });
-    me = null; save(null); render();
-  });
-}
 
-function confirmLeave() {
-  // A plain confirm() is fine here: the page has nothing else running.
-  return window.confirm('Leave this vote? The others will carry on without you.');
+  // Veto
+  app.querySelectorAll('[data-veto]').forEach(el => el.addEventListener('click', e => {
+    if (e.target.closest('.info')) return;
+    buzz(); draft.veto = draft.veto === el.dataset.veto ? null : el.dataset.veto; render();
+  }));
+  app.querySelector('[data-action=veto]')?.addEventListener('click', () => { buzz(20); update({ veto: draft.veto, vetoDone: true }); });
+  app.querySelector('[data-action=skipveto]')?.addEventListener('click', () => update({ veto: '', vetoDone: true }));
+
+  // Rank and tiebreak
+  app.querySelector('[data-action=rank]')?.addEventListener('click', () => {
+    buzz(20);
+    const stage = snap.stage;
+    if (stage.id !== 'tiebreak') return update({ ranking: draft.order, rankDone: true });
+    const mine = snap.player(me.playerId);
+    update({ tiebreaks: { ...mine.tiebreaks, [String(stage.round)]: draft.order } });
+  });
+
+  // ⓘ details
+  app.querySelectorAll('[data-info]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const o = snap.option(b.dataset.info);
+    if (o) openDetails(o.pick);
+  }));
 }
 
 // MARK: Start
 
 render();
-if (code) { refresh(); startPolling(); }
+if (code) {
+  refresh(true);
+  setInterval(() => { if (!document.hidden && !busy) refresh(); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+}

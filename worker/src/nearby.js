@@ -1,0 +1,139 @@
+// Nearby places for the web vote, through the Apple Maps Server API.
+// Mirrors the app's NearbySearch (Models/NearbyPlaces.swift): same cuisine
+// queries, same 5/10/25 mile rings, same name search reach.
+
+const QUERIES = {
+  All: ['restaurants', 'pizza', 'mexican food', 'burgers', 'asian food', 'american food',
+    'italian restaurant', 'steakhouse', 'seafood', 'bbq', 'breakfast', 'bar and grill'],
+  Pizza: ['pizza'], Mexican: ['mexican food', 'tacos'], Italian: ['italian restaurant'],
+  Asian: ['asian food', 'chinese food', 'thai food'], Sushi: ['sushi'], Burgers: ['burgers'],
+  BBQ: ['bbq'], Breakfast: ['breakfast', 'brunch'], Coffee: ['coffee', 'cafe'],
+};
+const FOOD = ['Restaurant', 'Cafe', 'Bakery', 'Brewery', 'Winery'];
+const RINGS = [5, 10, 25];
+const MI = 1609.34;
+const LABELS = { Cafe: 'Cafe', Bakery: 'Bakery', Brewery: 'Brewery', Winery: 'Winery', FoodMarket: 'Market' };
+
+export async function nearby(env, url, fail, json) {
+  const lat = Number(url.searchParams.get('lat'));
+  const lon = Number(url.searchParams.get('lon'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw fail(400, 'Bad location.');
+  const miles = RINGS.includes(Number(url.searchParams.get('miles'))) ? Number(url.searchParams.get('miles')) : 10;
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 60);
+  const cuisine = QUERIES[url.searchParams.get('cuisine')] ? url.searchParams.get('cuisine') : 'All';
+
+  let items, maxMiles;
+  if (q) {
+    maxMiles = Math.max(miles, 10) * 2;
+    items = await search(env, lat, lon, maxMiles, [q], [...FOOD, 'FoodMarket']);
+  } else {
+    maxMiles = miles;
+    const queries = QUERIES[cuisine];
+    items = await search(env, lat, lon, miles, queries, FOOD);
+    for (const ring of RINGS.filter(r => r < miles)) {
+      items.push(...await search(env, lat, lon, ring, queries.slice(0, 2), FOOD));
+    }
+  }
+
+  const seen = new Set();
+  const places = [];
+  for (const it of items) {
+    const name = it.name?.trim();
+    const c = it.coordinate;
+    if (!name || !c) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    const d = distance(lat, lon, c.latitude, c.longitude) / MI;
+    if (d > maxMiles) continue;
+    seen.add(key);
+    places.push({
+      name, lat: c.latitude, lon: c.longitude, miles: Math.round(d * 100) / 100,
+      category: LABELS[it.poiCategory] || 'Restaurant',
+      address: (it.formattedAddressLines || []).join(', '),
+    });
+  }
+  places.sort((a, b) => a.miles - b.miles);
+  return json({ places }, 200, { 'Cache-Control': 'private, max-age=300' });
+}
+
+/** City or neighborhood search for the "Change" area button. Same shape as the app's SearchArea. */
+export async function geocode(env, url, fail, json) {
+  const q = String(url.searchParams.get('q') || '').trim().slice(0, 80);
+  if (q.length < 2) return json({ areas: [] });
+  const data = await maps(env, '/v1/geocode', { q, lang: 'en-US' }, 86400);
+  const areas = (data.results || []).slice(0, 8).map(r => {
+    const a = r.structuredAddress || {};
+    const name = a.subLocality || a.locality || r.name || (r.formattedAddressLines || [])[0] || q;
+    const subtitle = [a.locality !== name ? a.locality : null, a.administrativeAreaCode || a.administrativeArea, r.countryCode]
+      .filter(Boolean).join(', ');
+    return { name, subtitle, latitude: r.coordinate?.latitude, longitude: r.coordinate?.longitude };
+  }).filter(a => Number.isFinite(a.latitude));
+  return json({ areas });
+}
+
+async function search(env, lat, lon, miles, queries, categories) {
+  const dLat = (miles * MI) / 111320;
+  const dLon = dLat / Math.max(0.2, Math.cos(lat * Math.PI / 180));
+  const region = [lat + dLat, lon + dLon, lat - dLat, lon - dLon].map(n => n.toFixed(5)).join(',');
+  // Round the center (~500 m) so nearby people share cached results.
+  const center = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+  const batches = await Promise.all(queries.map(q => maps(env, '/v1/search', {
+    q, searchLocation: center, searchRegion: region, resultTypeFilter: 'Poi',
+    includePoiCategories: categories.join(','), lang: 'en-US',
+  }, 600).then(d => d.results || []).catch(() => [])));
+  return batches.flat();
+}
+
+/** GET from the Maps Server API, with the edge cache in front. */
+async function maps(env, path, params, ttl) {
+  const qs = new URLSearchParams(params).toString();
+  const cacheKey = new Request(`https://maps-cache.forkthevote.internal${path}?${qs}`);
+  const cache = caches.default;
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit.json();
+  let res = await fetch(`https://maps-api.apple.com${path}?${qs}`, { headers: { Authorization: `Bearer ${await accessToken(env)}` } });
+  if (res.status === 401) {
+    token = null;
+    res = await fetch(`https://maps-api.apple.com${path}?${qs}`, { headers: { Authorization: `Bearer ${await accessToken(env)}` } });
+  }
+  if (!res.ok) throw new Error(`Maps ${path} ${res.status}`);
+  const data = await res.json();
+  await cache.put(cacheKey, new Response(JSON.stringify(data), { headers: { 'Cache-Control': `max-age=${ttl}` } }));
+  return data;
+}
+
+let token = null; // { value, until }
+async function accessToken(env) {
+  if (token && Date.now() < token.until) return token.value;
+  const res = await fetch('https://maps-api.apple.com/v1/token', { headers: { Authorization: `Bearer ${await mapsJWT(env)}` } });
+  if (!res.ok) throw new Error(`Maps token ${res.status}`);
+  const data = await res.json();
+  token = { value: data.accessToken, until: Date.now() + (data.expiresInSeconds - 120) * 1000 };
+  return token.value;
+}
+
+let signingKey = null;
+async function mapsJWT(env) {
+  if (!env.MAPS_KEY_ID || !env.MAPS_PRIVATE_KEY) throw new Error('Maps key is not set');
+  if (!signingKey) {
+    const pem = String(env.MAPS_PRIVATE_KEY).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+    signingKey = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), c => c.charCodeAt(0)),
+      { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const enc = obj => b64url(new TextEncoder().encode(JSON.stringify(obj)));
+  const input = `${enc({ alg: 'ES256', kid: env.MAPS_KEY_ID, typ: 'JWT' })}.${enc({ iss: env.TEAM_ID, iat: now, exp: now + 1800, scope: 'server_api' })}`;
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signingKey, new TextEncoder().encode(input)));
+  return `${input}.${b64url(sig)}`; // JWT wants raw r||s, which is what WebCrypto gives
+}
+
+function b64url(bytes) {
+  let s = ''; for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function distance(lat1, lon1, lat2, lon2) {
+  const r = Math.PI / 180, R = 6371000;
+  const a = Math.sin((lat2 - lat1) * r / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lon2 - lon1) * r / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
