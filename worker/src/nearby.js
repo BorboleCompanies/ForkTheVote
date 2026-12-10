@@ -2,15 +2,24 @@
 // Mirrors the app's NearbySearch (Models/NearbyPlaces.swift): same cuisine
 // queries, same 5/10/25 mile rings, same name search reach.
 
-const QUERIES = {
-  All: ['restaurants', 'pizza', 'mexican food', 'burgers', 'asian food', 'american food',
-    'italian restaurant', 'steakhouse', 'seafood', 'bbq', 'breakfast', 'bar and grill'],
-  Pizza: ['pizza'], Mexican: ['mexican food', 'tacos'], Italian: ['italian restaurant'],
-  Asian: ['asian food', 'chinese food', 'thai food'], Sushi: ['sushi'], Burgers: ['burgers'],
-  BBQ: ['bbq'], Breakfast: ['breakfast', 'brunch'], Coffee: ['coffee', 'cafe'],
+// Same types and phrases as the app's Cuisine (Models/NearbyPlaces.swift), most popular first.
+export const QUERIES = {
+  mix: ['restaurants', 'pizza', 'mexican food', 'burgers', 'american food', 'italian restaurant', 'chinese food',
+    'asian food', 'sushi', 'thai food', 'indian food', 'seafood', 'steakhouse', 'bbq', 'breakfast',
+    'deli sandwiches', 'bar and grill', 'cafe'],
+  pizza: ['pizza'], mexican: ['mexican food', 'tacos'], burgers: ['burgers'], american: ['american food', 'diner'],
+  italian: ['italian restaurant'], chinese: ['chinese food'], sushi: ['sushi'], asian: ['asian food', 'asian fusion'],
+  thai: ['thai food'], indian: ['indian food'], seafood: ['seafood'], steakhouse: ['steakhouse'], bbq: ['bbq'],
+  breakfast: ['breakfast', 'brunch'], deli: ['deli', 'sandwiches'], bars: ['bar', 'pub'], coffee: ['cafe', 'coffee'],
+  greek: ['greek food', 'mediterranean food'], japanese: ['japanese food'], korean: ['korean food'],
+  vietnamese: ['vietnamese food', 'pho'], ramen: ['ramen', 'noodles'], middleEastern: ['middle eastern food', 'falafel'],
+  wings: ['chicken wings'], salads: ['salad', 'healthy food'], vegetarian: ['vegetarian', 'vegan'],
+  fastFood: ['fast food'], bakery: ['bakery', 'dessert', 'ice cream'],
 };
 const FOOD = ['Restaurant', 'Cafe', 'Bakery', 'Brewery', 'Winery'];
-const RINGS = [5, 10, 25];
+// The app's distance slider stops, and the close-in rings wider searches also cover.
+const STOPS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 15];
+const INNER = [1, 3];
 const MI = 1609.34;
 const LABELS = { Cafe: 'Cafe', Bakery: 'Bakery', Brewery: 'Brewery', Winery: 'Winery', FoodMarket: 'Market' };
 
@@ -18,19 +27,20 @@ export async function nearby(env, url, fail, json) {
   const lat = Number(url.searchParams.get('lat'));
   const lon = Number(url.searchParams.get('lon'));
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw fail(400, 'Bad location.');
-  const miles = RINGS.includes(Number(url.searchParams.get('miles'))) ? Number(url.searchParams.get('miles')) : 10;
+  const asked = Number(url.searchParams.get('miles')) || 5;
+  const miles = STOPS.reduce((best, m) => Math.abs(m - asked) < Math.abs(best - asked) ? m : best, 5);
   const q = String(url.searchParams.get('q') || '').trim().slice(0, 60);
-  const cuisine = QUERIES[url.searchParams.get('cuisine')] ? url.searchParams.get('cuisine') : 'All';
+  const cuisine = QUERIES[url.searchParams.get('cuisine')] ? url.searchParams.get('cuisine') : 'mix';
 
   let items, maxMiles;
   if (q) {
-    maxMiles = Math.max(miles, 10) * 2;
+    maxMiles = Math.min(Math.max(miles, 5) * 2, 30);
     items = await search(env, lat, lon, maxMiles, [q], [...FOOD, 'FoodMarket']);
   } else {
     maxMiles = miles;
     const queries = QUERIES[cuisine];
     items = await search(env, lat, lon, miles, queries, FOOD);
-    for (const ring of RINGS.filter(r => r < miles)) {
+    for (const ring of INNER.filter(r => r < miles * 0.75)) {
       items.push(...await search(env, lat, lon, ring, queries.slice(0, 2), FOOD));
     }
   }

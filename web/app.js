@@ -369,8 +369,26 @@ function detailsHTML(pick, extra = '') {
 }
 function openDetails(pick) { openSheet(detailsHTML(pick), true); }
 
-const CUISINES = ['All', 'Pizza', 'Mexican', 'Italian', 'Asian', 'Sushi', 'Burgers', 'BBQ', 'Breakfast', 'Coffee'];
-const nearby = { miles: load('ftv-miles') || 10, cuisine: 'All', q: '', area: undefined, here: null, places: [], state: 'ok', seq: 0 };
+// Same types, order and emoji as the app (Cuisine in Models/NearbyPlaces.swift).
+const CUISINES = [
+  ['mix', '🎲', 'Mix It Up'], ['pizza', '🍕', 'Pizza'], ['mexican', '🌮', 'Mexican'], ['burgers', '🍔', 'Burgers'],
+  ['american', '🇺🇸', 'American'], ['italian', '🍝', 'Italian'], ['chinese', '🥡', 'Chinese'], ['sushi', '🍣', 'Sushi'],
+  ['asian', '🥢', 'Asian'], ['thai', '🍜', 'Thai'], ['indian', '🍛', 'Indian'], ['seafood', '🦞', 'Seafood'],
+  ['steakhouse', '🥩', 'Steakhouse'], ['bbq', '🍖', 'BBQ'], ['breakfast', '🥞', 'Breakfast & Brunch'],
+  ['deli', '🥪', 'Deli & Sandwiches'], ['bars', '🍺', 'Bars & Pubs'], ['coffee', '☕️', 'Coffee & Cafes'],
+  ['greek', '🫒', 'Greek & Mediterranean'], ['japanese', '🍱', 'Japanese'], ['korean', '🇰🇷', 'Korean'],
+  ['vietnamese', '🍲', 'Vietnamese'], ['ramen', '🍜', 'Ramen & Noodles'], ['middleEastern', '🧆', 'Middle Eastern'],
+  ['wings', '🍗', 'Wings'], ['salads', '🥗', 'Salads & Healthy'], ['vegetarian', '🥦', 'Vegetarian & Vegan'],
+  ['fastFood', '🍟', 'Fast Food'], ['bakery', '🍰', 'Bakery & Desserts'],
+];
+// The distance slider's stops: finer at the low end, where big cities need it.
+const STOPS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 15];
+const milesLabel = m => `${m} mi`;
+// Short form for the button (same as the app's Cuisine.shortName).
+const SHORT = { breakfast: 'Breakfast', deli: 'Deli', bars: 'Bars', coffee: 'Cafes', greek: 'Greek', ramen: 'Noodles',
+  middleEastern: 'Mid. Eastern', salads: 'Healthy', vegetarian: 'Veggie', bakery: 'Desserts' };
+const savedMiles = Number(load('ftv-miles2')) || 5;
+const nearby = { miles: STOPS.includes(savedMiles) ? savedMiles : 5, cuisine: 'mix', q: '', area: undefined, here: null, places: [], state: 'ok', seq: 0 };
 
 function openNearby() {
   if (nearby.area === undefined) nearby.area = snap.game.area ?? null;
@@ -392,11 +410,19 @@ function drawNearbyControls() {
   el.innerHTML = `<button class="areabtn" data-nb="area">${ICON.pin}<span><div>${esc(nearby.area?.name ?? 'Current Location')}</div>
       ${note ? `<div class="note">${note}</div>` : ''}</span><span class="chg">Change</span></button>
     <div class="search">${ICON.search}<input id="nb-q" value="${esc(nearby.q)}" placeholder="Search by name, like a favorite" autocomplete="off" enterkeyhint="search"></div>
-    <div class="seg">${[5, 10, 25].map(m => `<button data-miles="${m}" class="${nearby.miles === m ? 'on' : ''}">${m} mi</button>`).join('')}</div>
-    ${nearby.q.trim() ? '' : `<div class="chips">${CUISINES.map(c => `<button class="chip ${nearby.cuisine === c ? 'on' : ''}" data-cuisine="${c}">${c}</button>`).join('')}</div>`}
+    <div class="filterrow">
+      <label class="typepick ${nearby.q.trim() ? 'off' : ''}"><span class="sr">Type of food</span>
+        <span class="cap" aria-hidden="true">${(([id, emoji, name]) => `${emoji} ${esc(SHORT[id] || name)}`)(CUISINES.find(c => c[0] === nearby.cuisine))}</span>
+        <select id="nb-type">${CUISINES.map(([id, emoji, name]) => `<option value="${id}" ${nearby.cuisine === id ? 'selected' : ''}>${emoji}  ${esc(name)}</option>`).join('')}</select></label>
+      <label class="dist"><span id="nb-dist">Within ${milesLabel(nearby.miles)}</span>
+        <input id="nb-miles" type="range" min="0" max="${STOPS.length - 1}" step="1" value="${STOPS.indexOf(nearby.miles)}" aria-label="Distance"></label>
+    </div>
     <div class="hint">${slots > 0 ? `Tap + to add a place (${slots} left), or tap its name for details.` : 'Your picks are full. Clear one to swap in a place.'}</div>`;
-  el.querySelectorAll('[data-miles]').forEach(b => b.onclick = () => { nearby.miles = +b.dataset.miles; store('ftv-miles', nearby.miles); buzz(); drawNearbyControls(); loadNearby(); });
-  el.querySelectorAll('[data-cuisine]').forEach(b => b.onclick = () => { nearby.cuisine = b.dataset.cuisine; buzz(); drawNearbyControls(); loadNearby(); });
+  const range = el.querySelector('#nb-miles');
+  range.oninput = () => { el.querySelector('#nb-dist').textContent = `Within ${milesLabel(STOPS[+range.value])}`; buzz(4); };
+  // Search once the thumb is let go, not at every stop on the way.
+  range.onchange = () => { nearby.miles = STOPS[+range.value]; store('ftv-miles2', nearby.miles); drawNearbyControls(); loadNearby(); };
+  el.querySelector('#nb-type').onchange = e => { nearby.cuisine = e.target.value; buzz(); drawNearbyControls(); loadNearby(); };
   el.querySelector('[data-nb=area]').onclick = openAreaPicker;
   let t;
   const input = el.querySelector('#nb-q');
