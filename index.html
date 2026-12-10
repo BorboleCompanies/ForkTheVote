@@ -58,13 +58,10 @@
     h1 .line { display: block; }
     .lede { font-size: clamp(19px, 2vw, 22px); line-height: 1.5; max-width: 30ch; color: rgba(255,255,255,.86); margin: 0 0 34px; }
     .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; }
-    /* Our own App Store button (Apple's badge service is unreliable to hotlink) */
-    .store { display: inline-flex; align-items: center; gap: 12px; height: 60px; padding: 0 24px 0 18px; border-radius: 16px;
-      background: #fff; color: var(--navy-deep); text-decoration: none; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
-    .store:hover { background: #F4F7FC; }
-    .store svg { width: 26px; height: 26px; flex: none; }
-    .store span { display: flex; flex-direction: column; font: 600 22px/1 var(--display); }
-    .store small { font: 700 12px/1.2 var(--body); opacity: .75; margin-bottom: 2px; }
+    /* Apple's official App Store badge (served from our site) */
+    .store { display: inline-block; line-height: 0; border-radius: 10px; }
+    .store img { display: block; height: 60px; width: auto; }
+    .store:hover { opacity: .88; }
     .free { font: 700 15px var(--body); color: rgba(255,255,255,.72); }
 
     .code-box { margin-top: 40px; padding-top: 28px; border-top: 1px solid rgba(255,255,255,.16); max-width: 460px; }
@@ -126,8 +123,6 @@
     .closing { padding: 104px 0; text-align: center; }
     .closing img.icon { width: 112px; height: 112px; border-radius: 26px; margin: 0 auto 26px; box-shadow: 0 14px 30px rgba(20,33,58,.18); }
     .closing h2 { margin-bottom: 26px; }
-    .closing .store { background: var(--navy); color: #fff; }
-    .closing .store:hover { background: var(--navy-deep); }
 
     footer { border-top: 1px solid #E4E8F0; padding: 28px 0 40px; color: var(--muted); font-size: 15px; }
     footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 26px; justify-content: space-between; }
@@ -177,9 +172,7 @@
           <h1><span class="line">Dinner debates,</span><span class="line">solved.</span></h1>
           <p class="lede">Everyone picks a few places. Everyone ranks them. Fork the Vote adds it up and names the winner in minutes.</p>
           <div class="cta-row">
-            <a class="store" href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=website&amp;mt=8">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><small>Download on the</small>App Store</span>
-            </a>
+            <a class="store" href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=website&amp;mt=8"><img src="web/appstore-badge.svg" alt="Download on the App Store" width="180" height="60"></a>
             <span class="free">Free on iPhone</span>
           </div>
 
@@ -259,9 +252,7 @@
       <div class="wrap">
         <img class="icon" src="web/icon.png" alt="">
         <h2 id="closing-title">Where are we eating tonight?</h2>
-        <a class="store" href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=website&amp;mt=8">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 5h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><small>Download on the</small>App Store</span>
-        </a>
+        <a class="store" href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=website&amp;mt=8"><img src="web/appstore-badge.svg" alt="Download on the App Store" width="180" height="60"></a>
       </div>
     </section>
   </main>
