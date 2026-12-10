@@ -14,7 +14,7 @@ export const QUERIES = {
   greek: ['greek food', 'mediterranean food'], japanese: ['japanese food'], korean: ['korean food'],
   vietnamese: ['vietnamese food', 'pho'], ramen: ['ramen', 'noodles'], middleEastern: ['middle eastern food', 'falafel'],
   wings: ['chicken wings'], salads: ['salad', 'healthy food'], vegetarian: ['vegetarian', 'vegan'],
-  fastFood: ['fast food'], bakery: ['bakery', 'dessert', 'ice cream'],
+  fastFood: ['drive thru', 'fast food'], bakery: ['bakery', 'dessert', 'ice cream'],
 };
 // Nightlife too: Apple files many pub-and-grills there. Searches use food words, so clubs stay rare.
 const FOOD = ['Restaurant', 'Cafe', 'Bakery', 'Brewery', 'Winery', 'Nightlife'];
