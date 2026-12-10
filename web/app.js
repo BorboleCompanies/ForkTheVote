@@ -375,7 +375,7 @@ const CUISINES = [
   ['american', '🇺🇸', 'American'], ['italian', '🍝', 'Italian'], ['chinese', '🥡', 'Chinese'], ['sushi', '🍣', 'Sushi'],
   ['asian', '🥢', 'Asian'], ['thai', '🍜', 'Thai'], ['indian', '🍛', 'Indian'], ['seafood', '🦞', 'Seafood'],
   ['steakhouse', '🥩', 'Steakhouse'], ['bbq', '🍖', 'BBQ'], ['breakfast', '🥞', 'Breakfast & Brunch'],
-  ['deli', '🥪', 'Deli & Sandwiches'], ['bars', '🍺', 'Bars & Pubs'], ['coffee', '☕️', 'Coffee & Cafes'],
+  ['deli', '🥪', 'Deli & Sandwiches'], ['bars', '🍺', 'Bar & Grill'], ['coffee', '☕️', 'Coffee & Cafes'],
   ['greek', '🫒', 'Greek & Mediterranean'], ['japanese', '🍱', 'Japanese'], ['korean', '🇰🇷', 'Korean'],
   ['vietnamese', '🍲', 'Vietnamese'], ['ramen', '🍜', 'Ramen & Noodles'], ['middleEastern', '🧆', 'Middle Eastern'],
   ['wings', '🍗', 'Wings'], ['salads', '🥗', 'Salads & Healthy'], ['vegetarian', '🥦', 'Vegetarian & Vegan'],
@@ -385,7 +385,7 @@ const CUISINES = [
 const STOPS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 15];
 const milesLabel = m => `${m} mi`;
 // Short form for the button (same as the app's Cuisine.shortName).
-const SHORT = { breakfast: 'Breakfast', deli: 'Deli', bars: 'Bars', coffee: 'Cafes', greek: 'Greek', ramen: 'Noodles',
+const SHORT = { breakfast: 'Breakfast', deli: 'Deli', coffee: 'Cafes', greek: 'Greek', ramen: 'Noodles',
   middleEastern: 'Mid. Eastern', salads: 'Healthy', vegetarian: 'Veggie', bakery: 'Desserts' };
 const savedMiles = Number(load('ftv-miles2')) || 5;
 const nearby = { miles: STOPS.includes(savedMiles) ? savedMiles : 5, cuisine: 'mix', q: '', area: undefined, here: null, places: [], state: 'ok', seq: 0 };

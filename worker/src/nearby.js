@@ -10,7 +10,7 @@ export const QUERIES = {
   pizza: ['pizza'], mexican: ['mexican food', 'tacos'], burgers: ['burgers'], american: ['american food', 'diner'],
   italian: ['italian restaurant'], chinese: ['chinese food'], sushi: ['sushi'], asian: ['asian food', 'asian fusion'],
   thai: ['thai food'], indian: ['indian food'], seafood: ['seafood'], steakhouse: ['steakhouse'], bbq: ['bbq'],
-  breakfast: ['breakfast', 'brunch'], deli: ['deli', 'sandwiches'], bars: ['bar', 'pub'], coffee: ['cafe', 'coffee'],
+  breakfast: ['breakfast', 'brunch'], deli: ['deli', 'sandwiches'], bars: ['bar and grill', 'pub', 'sports bar'], coffee: ['cafe', 'coffee'],
   greek: ['greek food', 'mediterranean food'], japanese: ['japanese food'], korean: ['korean food'],
   vietnamese: ['vietnamese food', 'pho'], ramen: ['ramen', 'noodles'], middleEastern: ['middle eastern food', 'falafel'],
   wings: ['chicken wings'], salads: ['salad', 'healthy food'], vegetarian: ['vegetarian', 'vegan'],
