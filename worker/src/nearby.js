@@ -16,12 +16,13 @@ export const QUERIES = {
   wings: ['chicken wings'], salads: ['salad', 'healthy food'], vegetarian: ['vegetarian', 'vegan'],
   fastFood: ['fast food'], bakery: ['bakery', 'dessert', 'ice cream'],
 };
-const FOOD = ['Restaurant', 'Cafe', 'Bakery', 'Brewery', 'Winery'];
+// Nightlife too: Apple files many pub-and-grills there. Searches use food words, so clubs stay rare.
+const FOOD = ['Restaurant', 'Cafe', 'Bakery', 'Brewery', 'Winery', 'Nightlife'];
 // The app's distance slider stops, and the close-in rings wider searches also cover.
 const STOPS = [0.5, 1, 1.5, 2, 3, 4, 5, 7, 10, 15];
 const INNER = [1, 3];
 const MI = 1609.34;
-const LABELS = { Cafe: 'Cafe', Bakery: 'Bakery', Brewery: 'Brewery', Winery: 'Winery', FoodMarket: 'Market' };
+const LABELS = { Cafe: 'Cafe', Bakery: 'Bakery', Brewery: 'Brewery', Winery: 'Winery', FoodMarket: 'Market', Nightlife: 'Bar & Grill' };
 
 export async function nearby(env, url, fail, json) {
   const lat = Number(url.searchParams.get('lat'));
