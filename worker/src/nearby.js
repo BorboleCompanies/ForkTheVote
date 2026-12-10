@@ -83,7 +83,8 @@ export async function geocode(env, url, fail, json) {
 }
 
 async function search(env, lat, lon, miles, queries, categories) {
-  const dLat = (miles * MI) / 111320;
+  // Apple gives thin, shifting results for very small areas: search at least a mile around, trim later.
+  const dLat = (Math.max(miles, 1) * MI) / 111320;
   const dLon = dLat / Math.max(0.2, Math.cos(lat * Math.PI / 180));
   // Apple takes a search area or a center point, not both. The area matches the app's
   // MKLocalSearch region. The center is rounded (~100 m) so nearby people share cached results.
