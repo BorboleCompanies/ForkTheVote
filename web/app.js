@@ -522,6 +522,7 @@ function openAreaPicker() {
 }
 
 function toast(text) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
   const t = document.createElement('div');
   t.className = 'toast'; t.textContent = text;
   document.body.appendChild(t);

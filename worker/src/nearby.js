@@ -78,12 +78,22 @@ async function search(env, lat, lon, miles, queries, categories) {
   // MKLocalSearch region. The center is rounded (~100 m) so nearby people share cached results.
   const cLat = Number(lat.toFixed(3)), cLon = Number(lon.toFixed(3));
   const region = [cLat + dLat, cLon + dLon, cLat - dLat, cLon - dLon].map(n => n.toFixed(4)).join(',');
-  const batches = await Promise.all(queries.map(q => maps(env, '/v1/search', {
+  const batches = await limited(queries, 4, q => maps(env, '/v1/search', {
     q, searchRegion: region, resultTypeFilter: 'Poi',
     includePoiCategories: categories.join(','), lang: 'en-US',
-  }, 600).then(d => d.results || []).catch(err => { console.error(String(err)); return null; })));
+  }, 600).then(d => d.results || []).catch(err => { console.error(String(err)); return null; }));
   if (batches.every(b => b === null)) throw new Error('Maps search failed');
   return batches.filter(Boolean).flat();
+}
+
+/** Runs work for each item, at most `size` at a time, keeping the order. */
+async function limited(items, size, work) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await work(items[i]); }
+  }));
+  return out;
 }
 
 /** GET from the Maps Server API, with the edge cache in front. */
@@ -104,14 +114,22 @@ async function maps(env, path, params, ttl) {
   return data;
 }
 
-let token = null; // { value, until }
+let token = null;        // { value, until }
+let tokenPending = null; // one token request at a time, shared by every search waiting on it
 async function accessToken(env) {
   if (token && Date.now() < token.until) return token.value;
-  const res = await fetch('https://maps-api.apple.com/v1/token', { headers: { Authorization: `Bearer ${await mapsJWT(env)}` } });
-  if (!res.ok) throw new Error(`Maps token ${res.status}`);
-  const data = await res.json();
-  token = { value: data.accessToken, until: Date.now() + (data.expiresInSeconds - 120) * 1000 };
-  return token.value;
+  tokenPending ??= (async () => {
+    try {
+      const res = await fetch('https://maps-api.apple.com/v1/token', { headers: { Authorization: `Bearer ${await mapsJWT(env)}` } });
+      if (!res.ok) throw new Error(`Maps token ${res.status}`);
+      const data = await res.json();
+      token = { value: data.accessToken, until: Date.now() + (data.expiresInSeconds - 120) * 1000 };
+      return token.value;
+    } finally {
+      tokenPending = null;
+    }
+  })();
+  return tokenPending;
 }
 
 let signingKey = null;
