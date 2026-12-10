@@ -1,5 +1,5 @@
 {
-  "_notes": "Settings read by the Fork the Vote app each time it opens. Change a number, commit, and phones pick it up within about 10 minutes. googleLookupsPerPhonePerDay: Google place-detail lookups per phone per day. photosPerPlace: photos per place (each is a billed request). googleDetailsEnabled: false stops all Google requests (the app shows Apple's place card instead). onlinePlayEnabled: false hides Multiple Devices and Join a Vote.",
+  "_notes": "Settings read by the Fork the Vote app each time it opens. Change a number, redeploy forkthevote.com (and commit), and phones pick it up within about 10 minutes. googleLookupsPerPhonePerDay: Google place-detail lookups per phone per day. photosPerPlace: photos per place (each is a billed request). googleDetailsEnabled: false stops all Google requests (the app shows Apple's place card instead). onlinePlayEnabled: false hides Multiple Devices and Join a Vote.",
   "googleLookupsPerPhonePerDay": 40,
   "photosPerPlace": 3,
   "googleDetailsEnabled": true,
