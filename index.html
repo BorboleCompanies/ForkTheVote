@@ -2,24 +2,275 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fork the Vote · Dinner debates, solved.</title>
-  <meta name="description" content="Everyone picks, everyone ranks, one place wins. Free on iPhone, and friends can vote from any browser.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Fork the Vote · Dinner debates, solved</title>
+  <meta name="description" content="Everyone picks, everyone ranks, one place wins. Fork the Vote settles where to eat in minutes. Free on iPhone, and friends can vote from any phone with no app.">
   <meta name="apple-itunes-app" content="app-id=6761288326, affiliate-data=pt=128458725&amp;ct=website">
+  <meta name="theme-color" content="#1E3C6E">
+  <meta property="og:title" content="Fork the Vote · Dinner debates, solved">
+  <meta property="og:description" content="Everyone picks, everyone ranks, one place wins. Free on iPhone.">
+  <meta property="og:image" content="https://forkthevote.com/web/icon.png">
   <link rel="icon" href="web/icon.png">
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="web/style.css">
+  <link rel="apple-touch-icon" href="web/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #1E3C6E;
+      --navy-deep: #142B52;
+      --ink: #14213A;
+      --muted: #5B6478;
+      --paper: #FFFFFF;
+      --mist: #F1F4F9;
+      --orange: #F26B1D;
+      --blue: #2E8BEA;
+      --green: #5FAE3A;
+      --sun: #F7B500;
+      --display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+      --body: 'Nunito', ui-rounded, system-ui, sans-serif;
+      --store: "https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&ct=website&mt=8";
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; font: 500 18px/1.55 var(--body); color: var(--ink); background: var(--paper); }
+    img { display: block; max-width: 100%; }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 8px; }
+    .wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
+
+    /* Hero */
+    .hero { background: var(--navy); color: #fff; position: relative; overflow: hidden; }
+    .hero::after { /* the icon's sparkle rays, large and faint, behind everything */
+      content: ''; position: absolute; inset: -40% -10% auto auto; width: 900px; height: 900px; pointer-events: none;
+      background: repeating-conic-gradient(from 200deg, rgba(247,181,0,.10) 0 4deg, transparent 4deg 22deg);
+      mask: radial-gradient(circle, #000 0 18%, transparent 62%); -webkit-mask: radial-gradient(circle, #000 0 18%, transparent 62%);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; position: relative; z-index: 1; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font: 600 22px var(--display); }
+    .brand img { width: 44px; height: 44px; border-radius: 11px; }
+    .nav a.join-link { font: 700 16px var(--body); text-decoration: none; opacity: .9; }
+    .nav a.join-link:hover { opacity: 1; text-decoration: underline; }
+
+    .hero-grid > * { min-width: 0; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); gap: 48px; align-items: center; padding: 40px 0 96px; position: relative; z-index: 1; }
+    h1 { font: 700 clamp(48px, 7vw, 84px)/1.0 var(--display); letter-spacing: -.01em; margin: 0 0 22px; }
+    h1 .line { display: block; }
+    .lede { font-size: clamp(19px, 2vw, 22px); line-height: 1.5; max-width: 30ch; color: rgba(255,255,255,.86); margin: 0 0 34px; }
+    .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; }
+    .store img { height: 56px; width: auto; }
+    .free { font: 700 15px var(--body); color: rgba(255,255,255,.72); }
+
+    .code-box { margin-top: 40px; padding-top: 28px; border-top: 1px solid rgba(255,255,255,.16); max-width: 460px; }
+    .code-box label { display: block; font: 600 19px var(--display); margin-bottom: 4px; }
+    .code-box p { margin: 0 0 14px; font-size: 15px; color: rgba(255,255,255,.72); }
+    .code-form { display: flex; gap: 10px; }
+    .code-form input {
+      flex: 1; min-width: 0; height: 54px; border-radius: 14px; border: 2px solid rgba(255,255,255,.22); background: rgba(255,255,255,.08);
+      color: #fff; padding: 0 18px; font: 600 24px var(--display); letter-spacing: .22em; text-transform: uppercase;
+    }
+    .code-form input::placeholder { color: rgba(255,255,255,.38); letter-spacing: .22em; }
+    .code-form input:focus { outline: none; border-color: var(--sun); background: rgba(255,255,255,.12); }
+    .code-form button {
+      height: 54px; padding: 0 24px; border: 0; border-radius: 14px; background: var(--sun); color: var(--navy-deep);
+      font: 600 19px var(--display); cursor: pointer;
+    }
+    .code-form button:hover { background: #FFC62E; }
+
+    /* The fan of food cards from the app icon, holding the winning screen */
+    .hero-art { position: relative; height: 560px; }
+    .hero-art .card { position: absolute; bottom: 70px; left: 50%; width: 190px; height: 250px; border-radius: 26px; border: 6px solid #fff;
+      transform-origin: 50% 120%; box-shadow: 0 18px 40px rgba(0,0,0,.25); }
+    .hero-art .c1 { background: var(--orange); transform: translateX(-50%) rotate(-34deg); }
+    .hero-art .c2 { background: var(--blue);   transform: translateX(-50%) rotate(-14deg); }
+    .hero-art .c3 { background: var(--green);  transform: translateX(-50%) rotate(18deg); }
+    .hero-art .phone { position: absolute; left: 50%; top: 0; transform: translateX(-46%) rotate(4deg); width: 250px; }
+
+    /* Phone frame used for every screenshot */
+    .phone { border-radius: 38px; padding: 9px; background: #0E1626; box-shadow: 0 30px 60px rgba(10,20,40,.30); }
+    .phone img { border-radius: 30px; width: 100%; aspect-ratio: 1206 / 2622; object-fit: cover; }
+
+    /* How a vote works */
+    .how { padding: 104px 0 96px; }
+    h2 { font: 700 clamp(34px, 4.2vw, 48px)/1.08 var(--display); margin: 0 0 14px; color: var(--navy); }
+    .section-lede { font-size: 20px; color: var(--muted); max-width: 46ch; margin: 0 0 56px; }
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; counter-reset: step; }
+    .steps li { counter-increment: step; }
+    .steps .phone { margin-bottom: 26px; }
+    .steps h3 { font: 600 24px/1.2 var(--display); margin: 0 0 6px; display: flex; align-items: center; gap: 12px; }
+    .steps h3::before {
+      content: counter(step); flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+      font: 700 17px var(--display); color: #fff; background: var(--dot, var(--navy));
+    }
+    .steps li:nth-child(1) { --dot: var(--orange); }
+    .steps li:nth-child(2) { --dot: var(--blue); }
+    .steps li:nth-child(3) { --dot: var(--green); }
+    .steps li:nth-child(4) { --dot: var(--navy); }
+    .steps p { margin: 0; color: var(--muted); font-size: 17px; }
+
+    /* Why it works */
+    .why { background: var(--mist); padding: 96px 0; }
+    .why-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 56px; }
+    .why h3 { font: 600 26px/1.2 var(--display); margin: 0 0 10px; color: var(--navy); }
+    .why p { margin: 0; color: var(--muted); }
+    .why .mark { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 20px; color: #fff; }
+    .why .mark svg { width: 28px; height: 28px; }
+
+    /* Closing */
+    .closing { padding: 104px 0; text-align: center; }
+    .closing img.icon { width: 112px; height: 112px; border-radius: 26px; margin: 0 auto 26px; box-shadow: 0 14px 30px rgba(20,33,58,.18); }
+    .closing h2 { margin-bottom: 26px; }
+    .closing .store { display: inline-block; }
+    .closing .store img { height: 60px; }
+
+    footer { border-top: 1px solid #E4E8F0; padding: 28px 0 40px; color: var(--muted); font-size: 15px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 26px; justify-content: space-between; }
+    footer nav { display: flex; gap: 22px; }
+    footer a { text-decoration: none; font-weight: 700; }
+    footer a:hover { text-decoration: underline; color: var(--navy); }
+
+    @media (max-width: 960px) {
+      .hero-grid { grid-template-columns: minmax(0,1fr); padding-bottom: 72px; }
+      .hero-art { height: 470px; max-width: 440px; width: 100%; margin: 8px auto 0; }
+      .hero-art .phone { width: 210px; }
+      .hero-art .card { width: 160px; height: 210px; bottom: 56px; }
+      .steps { grid-template-columns: repeat(2, 1fr); gap: 44px 28px; }
+      .why-grid { grid-template-columns: 1fr; gap: 40px; }
+    }
+    @media (max-width: 520px) {
+      body { font-size: 17px; }
+      .wrap { width: calc(100% - 40px); }
+      .nav a.join-link { display: none; }
+      .hero-grid { padding-top: 16px; }
+      .steps { grid-template-columns: 1fr; }
+      .steps li { display: grid; grid-template-columns: 120px 1fr; gap: 20px; align-items: center; }
+      .steps .phone { margin: 0; padding: 5px; border-radius: 22px; }
+      .steps .phone img { border-radius: 18px; }
+      .how, .closing { padding: 72px 0; }
+      .why { padding: 72px 0; }
+      .code-form button { padding: 0 18px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .hero-art .card, .hero-art .phone { animation: deal .7s cubic-bezier(.2,.8,.2,1) both; }
+      .hero-art .c1 { animation-delay: .05s; } .hero-art .c2 { animation-delay: .12s; } .hero-art .c3 { animation-delay: .19s; }
+      .hero-art .phone { animation-delay: .32s; }
+      @keyframes deal { from { opacity: 0; translate: 0 60px; } }
+    }
+  </style>
 </head>
 <body>
-  <main class="card">
-    <img class="logo" src="web/icon.png" alt="Fork the Vote">
-    <h1>Dinner debates, solved.</h1>
-    <p class="sub">Everyone picks. Everyone ranks. The app crowns a winner.</p>
-    <div class="stack">
-      <a class="btn" href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=website&amp;mt=8">Get Fork the Vote for iPhone</a>
-      <a class="btn secondary" href="join/">Have a vote code? Join here</a>
+  <header class="hero">
+    <div class="wrap">
+      <nav class="nav" aria-label="Main">
+        <a class="brand" href="/"><img src="web/icon.png" alt="">Fork the Vote</a>
+        <a class="join-link" href="#join">Join a vote</a>
+      </nav>
+
+      <div class="hero-grid">
+        <div>
+          <h1><span class="line">Dinner debates,</span><span class="line">solved.</span></h1>
+          <p class="lede">Everyone picks a few places. Everyone ranks them. Fork the Vote adds it up and names the winner in minutes.</p>
+          <div class="cta-row">
+            <a class="store" href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=website&amp;mt=8">
+              <img src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/white/en-us?size=250x83" alt="Download on the App Store" width="168" height="56">
+            </a>
+            <span class="free">Free on iPhone</span>
+          </div>
+
+          <div class="code-box" id="join">
+            <label for="code">Got a vote code?</label>
+            <p>Join a friend's vote on any phone or computer. No app needed.</p>
+            <form class="code-form" action="join/" method="get">
+              <input id="code" name="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                     placeholder="ABC123" pattern="[A-Za-z0-9]{6}" required aria-describedby="code-help">
+              <button type="submit">Join</button>
+            </form>
+            <span id="code-help" hidden>Six letters and numbers, from the host's invite.</span>
+          </div>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="card c1"></div><div class="card c2"></div><div class="card c3"></div>
+          <div class="phone"><img src="web/shots/home.jpg" alt=""></div>
+        </div>
+      </div>
     </div>
+  </header>
+
+  <main>
+    <section class="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title">How a vote works</h2>
+        <p class="section-lede">Pass one phone around the table, or let everyone vote on their own phone, wherever they are.</p>
+        <ol class="steps">
+          <li>
+            <div class="phone"><img src="web/shots/lobby.jpg" alt="The vote lobby, with a vote code and the people who joined" loading="lazy"></div>
+            <div><h3>Invite and pick</h3><p>Share the code in your group chat. Everyone adds a few places, and nobody sees the list until all picks are in.</p></div>
+          </li>
+          <li>
+            <div class="phone"><img src="web/shots/veto.jpg" alt="The veto screen, with one restaurant knocked out" loading="lazy"></div>
+            <div><h3>Veto</h3><p>Each person can knock out one place they really don't want.</p></div>
+          </li>
+          <li>
+            <div class="phone"><img src="web/shots/rank.jpg" alt="The ranking screen, with places in a draggable list" loading="lazy"></div>
+            <div><h3>Rank</h3><p>Drag what's left into order. Your #1 is your favorite.</p></div>
+          </li>
+          <li>
+            <div class="phone"><img src="web/shots/results.jpg" alt="The results screen, showing today's winner and full results" loading="lazy"></div>
+            <div><h3>Eat</h3><p>Fork the Vote adds up the ranks and names the winner, with directions.</p></div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="why" aria-label="Why groups use it">
+      <div class="wrap why-grid">
+        <div>
+          <div class="mark" style="background: var(--orange)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </div>
+          <h3>Friends join from a link</h3>
+          <p>Send the invite in any group chat. Friends vote right in their browser or an iPhone App Clip, Android included. Only the host needs the app.</p>
+        </div>
+        <div>
+          <div class="mark" style="background: var(--blue)">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.3 7 13 7 13s7-7.7 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
+          </div>
+          <h3>Ideas right nearby</h3>
+          <p>Out of ideas? Browse places around you or any city, from pizza to pho, anywhere from half a mile to 15 miles away.</p>
+        </div>
+        <div>
+          <div class="mark" style="background: var(--green)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </div>
+          <h3>Fair to everyone</h3>
+          <p>Every rank counts, so the winner is the place the whole group likes best, not just the loudest voice. Ties get a revote, then a coin flip.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="wrap">
+        <img class="icon" src="web/icon.png" alt="">
+        <h2 id="closing-title">Where are we eating tonight?</h2>
+        <a class="store" href="https://apps.apple.com/app/apple-store/id6761288326?pt=128458725&amp;ct=website&amp;mt=8">
+          <img src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/black/en-us?size=250x83" alt="Download on the App Store" width="180" height="60">
+        </a>
+      </div>
+    </section>
   </main>
-  <p class="foot"><a href="support.html">Support</a> · <a href="privacy.html">Privacy</a></p>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Borbole Companies LLC</span>
+      <nav aria-label="Footer"><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="join/">Join a vote</a></nav>
+    </div>
+  </footer>
+
+  <script>
+    // Tidy the code as it's typed: capitals, letters and numbers only.
+    const code = document.getElementById('code');
+    code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+  </script>
 </body>
 </html>
