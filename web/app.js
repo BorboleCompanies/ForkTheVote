@@ -220,7 +220,7 @@ function renderLobby() {
     <div class="section"><div class="sh">${people.length} joined</div><div class="group">
       ${people.map(p => `<div class="r"><span class="c-brand">${ICON.person}</span><span class="grow">${esc(p.name)}</span>
         ${p.id === g.hostID ? '<span class="tag">Host</span>' : ''}${p.id === me.playerId ? '<span class="tag">You</span>' : ''}</div>`).join('')}
-    </div><div class="sf">${esc(rules)}</div></div>
+    </div><div class="sf">${esc(rules)}${sharedBy() ? `<div class="sf-premium">👑 Premium is on for you in this vote, thanks to ${esc(snap.game.hostName)}. Tap ⓘ on any pick for photos, ratings and hours.</div>` : ''}</div></div>
     <p class="sub center" style="color:var(--secondary);font-size:13px;font-weight:600;padding:22px 24px 0">${footNote}</p>${banner()}</div>`, true);
 }
 
@@ -356,18 +356,84 @@ function closeSheet() {
   render();
 }
 
-function detailsHTML(pick, extra = '') {
+// MARK: Premium for guests
+// Only Premium members can host votes with friends. A guest without Premium gets the
+// Premium extras (photos, ratings, price, hours) in one such vote per calendar month,
+// matching PremiumTaste.swift in the app.
+function sharedBy() {
+  if (!snap || !me) return null;
+  const month = new Date().toISOString().slice(0, 7);
+  const claim = load('ftv-premium-vote');
+  if (claim && claim.month === month) return claim.code === code ? snap.game.hostName : null;
+  store('ftv-premium-vote', { month, code });
+  return snap.game.hostName;
+}
+
+const teaserHTML = () => `<div class="premium"><b>See more with Premium</b>Photos, ratings, price, hours and what reviewers say come with Fork the Vote Premium in the iPhone app.
+  <div style="margin-top:10px"><a class="link" style="padding:0" href="${APP_STORE}">Get Fork the Vote</a></div></div>`;
+
+const sharedBannerHTML = host => `<div class="premium"><b>👑 Premium is on for this vote</b>Thanks to ${esc(host)}. Want it for your own votes? <a class="link" style="padding:0" href="${APP_STORE}">Get Fork the Vote</a></div>`;
+
+/** optionKey: the pick's key in this vote, so the server can look up its saved position. */
+function detailsHTML(pick, extra = '', optionKey = null) {
+  const host = sharedBy();
+  let premium = teaserHTML();
+  if (host && optionKey) premium = `${sharedBannerHTML(host)}<div id="pd" class="pd"><div class="pd-loading">Loading photos and ratings…</div></div>`;
+  else if (host) premium = `<div class="premium"><b>👑 Premium is on for this vote</b>Thanks to ${esc(host)}. Photos, ratings and hours show for each place once it's someone's pick.</div>`;
   return `<div class="sheetbar"><span></span><button data-done>Done</button></div>
     <div class="details"><h2>${esc(pick.name)}</h2>
       ${pick.category || pick.miles != null ? `<div class="m">${esc(pick.category || 'Restaurant')}${pick.miles != null ? ` · ${pick.miles.toFixed(1)} mi` : ''}</div>` : ''}
       ${pick.address ? `<div class="addr">${esc(pick.address)}</div>` : ''}
       <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
         <a class="capsule" href="${mapsLink(pick)}" target="_blank" rel="noopener">${ICON.pin} ${IS_APPLE ? 'Open in Maps' : 'Open in Google Maps'}</a>${extra}</div>
-      <div class="premium"><b>See more with Premium</b>Photos, ratings, price, hours and what reviewers say come with Fork the Vote Premium in the iPhone app.
-        <div style="margin-top:10px"><a class="link" style="padding:0" href="${APP_STORE}">Get Fork the Vote</a></div></div>
+      ${premium}
     </div>`;
 }
-function openDetails(pick) { openSheet(detailsHTML(pick), true); }
+
+function todayHours(lines) {
+  if (!Array.isArray(lines) || lines.length !== 7) return null;
+  const line = lines[(new Date().getDay() + 6) % 7]; // Google lists Monday first
+  const i = line.indexOf(':');
+  return i >= 0 ? line.slice(i + 1).trim() : line;
+}
+
+function premiumDetailsHTML(d) {
+  if (!d) return `<div class="pd-empty">Google doesn't have extra details for this place.</div>`;
+  const meta = [];
+  if (d.rating != null) meta.push(`<span class="pd-star">★ ${d.rating.toFixed(1)}${d.ratingCount ? ` (${d.ratingCount.toLocaleString()})` : ''}</span>`);
+  if (d.price) meta.push(esc(d.price));
+  if (d.openNow != null) meta.push(`<span class="${d.openNow ? 'pd-open' : 'pd-closed'}">${d.openNow ? 'Open now' : 'Closed'}</span>`);
+  const hours = todayHours(d.hours);
+  if (hours) meta.push(esc(hours));
+  const chips = [[d.goodForGroups, 'Good for groups'], [d.goodForChildren, 'Good for kids'],
+    [d.outdoorSeating, 'Outdoor seating'], [d.takeout, 'Takeout']].filter(c => c[0]).map(c => `<span class="pd-chip">${c[1]}</span>`);
+  const credits = [...new Set((d.photos || []).map(p => p.credit).filter(Boolean))];
+  return `${d.photos?.length ? `<div class="pd-photos">${d.photos.map(p => `<img src="${esc(p.url)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+    ${meta.length ? `<div class="pd-meta">${meta.join(' · ')}</div>` : ''}
+    ${d.summary ? `<p class="pd-text">${esc(d.summary)}</p>` : ''}
+    ${d.reviewSummary ? `<div class="pd-h">What people say</div><p class="pd-text">${esc(d.reviewSummary)}</p>` : ''}
+    ${chips.length ? `<div class="pd-chips">${chips.join('')}</div>` : ''}
+    ${d.website ? `<a class="link" style="padding:0" href="${esc(d.website)}" target="_blank" rel="noopener">Website</a>` : ''}
+    <div class="pd-credit">Details from Google${credits.length ? ` · Photos: ${credits.map(esc).join(', ')}` : ''}</div>`;
+}
+
+async function loadPremiumDetails(optionKey) {
+  const box = sheetHost.querySelector('#pd');
+  if (!box) return;
+  try {
+    const res = await fetch(`${API}/details?code=${code}&key=${encodeURIComponent(optionKey)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'failed');
+    if (sheetHost.querySelector('#pd') === box) box.innerHTML = premiumDetailsHTML(data.details);
+  } catch {
+    if (sheetHost.querySelector('#pd') === box) box.innerHTML = `<div class="pd-empty">Couldn't load photos and ratings right now.</div>`;
+  }
+}
+
+function openDetails(pick, optionKey = null) {
+  openSheet(detailsHTML(pick, '', optionKey), true);
+  if (optionKey && sharedBy()) loadPremiumDetails(optionKey);
+}
 
 // Same types, order and emoji as the app (Cuisine in Models/NearbyPlaces.swift).
 const CUISINES = [
@@ -652,7 +718,7 @@ function bind() {
   app.querySelectorAll('[data-info]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
     const o = snap.option(b.dataset.info);
-    if (o) openDetails(o.pick);
+    if (o) openDetails(o.pick, o.key);
   }));
 }
 

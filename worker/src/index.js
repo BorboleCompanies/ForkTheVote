@@ -9,6 +9,7 @@
 //   GET  /api/game/:code          the game and its players
 //   POST /api/join                { code, name, playerId?, token? } -> { playerId, token }
 //   POST /api/player              { code, playerId, token, fields } -> { ok }
+//   GET  /api/details?code=&key=  Premium place details for a pick in that vote (Google)
 //   GET  /.well-known/apple-app-site-association
 //   everything else -> static site (join page, web vote) from the assets binding
 //
@@ -19,8 +20,10 @@
 //   CK_PRIVATE_KEY secret: PKCS#8 PEM of the server-to-server private key
 //   TOKEN_SECRET   secret: random string used to sign guest tokens
 //   TEAM_ID        T8LWG3V8MA
+//   GOOGLE_PLACES_SERVER_KEY  secret: Google Places API (New) key for /api/details
 
 import { nearby, geocode } from "./nearby.js";
+import { details } from "./details.js";
 
 const CODE_RE = /^[A-Z0-9]{6}$/;
 const MAX_PLAYERS = 8;
@@ -62,6 +65,7 @@ async function api(request, env, url) {
   }
   if (request.method === 'GET' && parts[1] === 'nearby') return nearby(env, url, fail, json);
   if (request.method === 'GET' && parts[1] === 'geocode') return geocode(env, url, fail, json);
+  if (request.method === 'GET' && parts[1] === 'details') return details(env, url, fail, json, fetchPlayers, cleanCode);
   if (request.method === 'POST' && parts[1] === 'join') return join(env, await body(request));
   if (request.method === 'POST' && parts[1] === 'player') return updatePlayer(env, await body(request));
   throw fail(404, 'Not found');
