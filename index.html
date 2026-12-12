@@ -41,11 +41,6 @@
 
     /* Hero */
     .hero { background: var(--navy); color: #fff; position: relative; overflow: hidden; }
-    .hero::after { /* the icon's sparkle rays, large and faint, behind everything */
-      content: ''; position: absolute; inset: -40% -10% auto auto; width: 900px; height: 900px; pointer-events: none;
-      background: repeating-conic-gradient(from 200deg, rgba(247,181,0,.10) 0 4deg, transparent 4deg 22deg);
-      mask: radial-gradient(circle, #000 0 18%, transparent 62%); -webkit-mask: radial-gradient(circle, #000 0 18%, transparent 62%);
-    }
     .nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; position: relative; z-index: 1; }
     .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font: 600 26px var(--display); }
     .brand img { width: 52px; height: 52px; border-radius: 13px; }
