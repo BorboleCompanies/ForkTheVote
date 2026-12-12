@@ -38,9 +38,15 @@ export default {
         const response = await api(request, env, url);
         return cors(response, request);
       }
-      // Short invite links: /v/ABC234 -> /join/?code=ABC234
+      // Short invite links: /v/ABC234 serves the join page with a personal link preview
+      // ("Sam invited you to vote on dinner" + the Fork the Vote card), then the page
+      // switches its address to /join/?code=ABC234.
       const short = url.pathname.match(/^\/v\/([A-Za-z0-9]{6})\/?$/);
-      if (short) return Response.redirect(`${url.origin}/join/?code=${short[1].toUpperCase()}`, 302);
+      if (short) {
+        const code = short[1].toUpperCase();
+        if (!env.ASSETS) return Response.redirect(`${url.origin}/join/?code=${code}`, 302);
+        return invitePage(env, url, code);
+      }
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response('Not found', { status: 404 });
     } catch (err) {
@@ -191,6 +197,23 @@ async function validToken(env, code, playerId, token) {
 }
 
 // MARK: - CloudKit Web Services
+
+async function invitePage(env, url, code) {
+  const page = await env.ASSETS.fetch(new Request(`${url.origin}/join/index.html`));
+  let html = await page.text();
+  let host = null;
+  try {
+    const game = await Promise.race([fetchGame(env, code), new Promise(r => setTimeout(() => r(null), 2500))]);
+    if (game && !game.cancelled && game.hostName && game.hostName !== 'Host') host = game.hostName;
+  } catch { /* fall back to the generic preview */ }
+  const esc = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const title = host ? `${host} invited you to vote on dinner` : "You're invited to vote on dinner";
+  html = html
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">`)
+    .replace('<head>', `<head>\n  <script>history.replaceState(null, '', '/join/?code=${code}');</script>`)
+    .replace('<link rel="icon"', `<meta property="og:url" content="${url.origin}/v/${code}">\n  <link rel="icon"`);
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
 
 async function fetchGame(env, code) {
   const res = await ck(env, 'records/lookup', { records: [{ recordName: 'game_' + code }] });
