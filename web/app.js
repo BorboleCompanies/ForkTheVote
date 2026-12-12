@@ -250,7 +250,7 @@ function renderPicks() {
 
 function renderVeto() {
   const sel = draft.veto ?? null;
-  show(`<div class="content">${header('Veto Round', 'Veto one?', 'Tap one to knock it out, or skip. Tap ⓘ for details.', 'red')}
+  show(`<div class="content">${header('Veto Round', 'Veto one?', 'Tap one to eliminate it, or skip. Tap ⓘ for details.', 'red')}
     ${snap.options.map(o => `<div class="vrow ${sel === o.key ? 'sel' : ''}" data-veto="${esc(o.key)}" role="button">
       <span class="grow">${esc(o.pick.name)}</span>${sel === o.key ? ICON.xmark : ''}${infoBtn(o.key)}</div>`).join('')}
     ${banner()}</div>
