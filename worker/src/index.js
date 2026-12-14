@@ -38,6 +38,7 @@ export default {
       if (url.pathname === '/.well-known/apple-app-site-association') return aasa(env);
       if (url.pathname === '/stats' || url.pathname === '/stats.json') return stats(request, env, url, ck);
       if (url.pathname === '/lunch' || url.pathname === '/lunch/') return lunchRedirect(request);
+      if (url.pathname === '/team' || url.pathname === '/team/') return lunchRedirect(request, TEAM_CODE);
       if (url.pathname.startsWith('/api/')) {
         if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request);
         const response = await api(request, env, url);
@@ -404,10 +405,12 @@ function unb64url(text) {
 // Church flyer QR code points here (forkthevote.com/lunch). When a code fills up,
 // change FLYER_CODE and redeploy: every printed flyer keeps working.
 const FLYER_CODE = 'SUNDAYLUNCH';
-function lunchRedirect(request) {
+// Hotel / tournament flyer QR (forkthevote.com/team).
+const TEAM_CODE = 'TEAMDINNER';
+function lunchRedirect(request, code = FLYER_CODE) {
   const ua = request.headers.get('user-agent') || '';
   const to = /Android/i.test(ua)
     ? 'https://forkthevote.com/'
-    : 'https://apps.apple.com/redeem?ctx=offercodes&id=6761288326&code=' + FLYER_CODE;
+    : 'https://apps.apple.com/redeem?ctx=offercodes&id=6761288326&code=' + code;
   return new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store' } });
 }
