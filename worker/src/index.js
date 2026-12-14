@@ -39,6 +39,7 @@ export default {
       if (url.pathname === '/stats' || url.pathname === '/stats.json') return stats(request, env, url, ck);
       if (url.pathname === '/lunch' || url.pathname === '/lunch/') return lunchRedirect(request);
       if (url.pathname === '/team' || url.pathname === '/team/') return lunchRedirect(request, TEAM_CODE);
+      if (url.pathname === '/game' || url.pathname === '/game/') return lunchRedirect(request, GAME_CODE);
       if (url.pathname.startsWith('/api/')) {
         if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request);
         const response = await api(request, env, url);
@@ -406,7 +407,9 @@ function unb64url(text) {
 // change FLYER_CODE and redeploy: every printed flyer keeps working.
 const FLYER_CODE = 'SUNDAYLUNCH';
 // Hotel / tournament flyer QR (forkthevote.com/team).
-const TEAM_CODE = 'TEAMDINNER';
+const TEAM_CODE = 'TEAMDINNER'; // 3-month offer; printed Dec 2026 hotel flyers use /team. Leave as is.
+// Event flyer (1-month offer, from Jan 2027): forkthevote.com/game
+const GAME_CODE = 'AFTERTHEGAME';
 function lunchRedirect(request, code = FLYER_CODE) {
   const ua = request.headers.get('user-agent') || '';
   const to = /Android/i.test(ua)
