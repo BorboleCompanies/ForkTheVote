@@ -12,7 +12,7 @@ routes = [
 [assets]
 directory = ".."
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/.well-known/*", "/v/*"]
+run_worker_first = ["/api/*", "/.well-known/*", "/v/*", "/stats", "/stats.json"]
 
 [vars]
 CK_CONTAINER = "iCloud.com.borbole.ForkTheVote"
@@ -20,4 +20,4 @@ CK_ENV = "production"
 TEAM_ID = "T8LWG3V8MA"
 CK_KEY_ID = "b09edd39b3210cfbd7d40f1afc63eb3ec73eabfd9b4dee9da5278567dd240a67"
 
-# Secrets (set once, never committed): CK_PRIVATE_KEY, TOKEN_SECRET
+# Secrets (set once, never committed): CK_PRIVATE_KEY, TOKEN_SECRET, GOOGLE_PLACES_SERVER_KEY, STATS_PASSWORD

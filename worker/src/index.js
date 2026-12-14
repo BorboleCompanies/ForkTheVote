@@ -10,6 +10,7 @@
 //   POST /api/join                { code, name, playerId?, token? } -> { playerId, token }
 //   POST /api/player              { code, playerId, token, fields } -> { ok }
 //   GET  /api/details?code=&key=  Premium place details for a pick in that vote (Google)
+//   GET  /stats, /stats.json      private hosted-vote counts (password: STATS_PASSWORD)
 //   GET  /.well-known/apple-app-site-association
 //   everything else -> static site (join page, web vote) from the assets binding
 //
@@ -21,9 +22,11 @@
 //   TOKEN_SECRET   secret: random string used to sign guest tokens
 //   TEAM_ID        T8LWG3V8MA
 //   GOOGLE_PLACES_SERVER_KEY  secret: Google Places API (New) key for /api/details
+//   STATS_PASSWORD secret: password for /stats
 
 import { nearby, geocode } from "./nearby.js";
 import { details } from "./details.js";
+import { stats } from "./stats.js";
 
 const CODE_RE = /^[A-Z0-9]{6}$/;
 const MAX_PLAYERS = 8;
@@ -33,6 +36,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/.well-known/apple-app-site-association') return aasa(env);
+      if (url.pathname === '/stats' || url.pathname === '/stats.json') return stats(request, env, url, ck);
       if (url.pathname.startsWith('/api/')) {
         if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request);
         const response = await api(request, env, url);
