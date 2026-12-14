@@ -12,7 +12,7 @@ routes = [
 [assets]
 directory = ".."
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/.well-known/*", "/v/*", "/stats", "/stats.json"]
+run_worker_first = ["/api/*", "/.well-known/*", "/v/*", "/stats", "/stats.json", "/lunch", "/lunch/"]
 
 [vars]
 CK_CONTAINER = "iCloud.com.borbole.ForkTheVote"

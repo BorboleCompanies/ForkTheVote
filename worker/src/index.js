@@ -37,6 +37,7 @@ export default {
     try {
       if (url.pathname === '/.well-known/apple-app-site-association') return aasa(env);
       if (url.pathname === '/stats' || url.pathname === '/stats.json') return stats(request, env, url, ck);
+      if (url.pathname === '/lunch' || url.pathname === '/lunch/') return lunchRedirect(request);
       if (url.pathname.startsWith('/api/')) {
         if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request);
         const response = await api(request, env, url);
@@ -398,4 +399,15 @@ function b64url(bytes) { return b64(bytes).replace(/\+/g, '-').replace(/\//g, '_
 function unb64url(text) {
   const t = text.replace(/-/g, '+').replace(/_/g, '/');
   return unb64(t + '='.repeat((4 - t.length % 4) % 4));
+}
+
+// Church flyer QR code points here (forkthevote.com/lunch). When a code fills up,
+// change FLYER_CODE and redeploy: every printed flyer keeps working.
+const FLYER_CODE = 'SUNDAYLUNCH';
+function lunchRedirect(request) {
+  const ua = request.headers.get('user-agent') || '';
+  const to = /Android/i.test(ua)
+    ? 'https://forkthevote.com/'
+    : 'https://apps.apple.com/redeem?ctx=offercodes&id=6761288326&code=' + FLYER_CODE;
+  return new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store' } });
 }
